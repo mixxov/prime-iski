@@ -40,7 +40,7 @@ if(NOT ${PROJECT}_AUDIO IN_LIST ${PROJECT}_AUDIOS)
     message(FATAL_ERROR "Illegal ${PROJECT}_AUDIO=${${PROJECT}_AUDIO}")
 endif()
 
-option(${PROJECT}_VENDORED_LIBRW "Use vendored librw" ON)
+set(${PROJECT}_VENDORED_LIBRW OFF CACHE BOOL "Use vendored librw" FORCE)
 if(${PROJECT}_VENDORED_LIBRW)
     add_subdirectory(vendor/librw)
 else()

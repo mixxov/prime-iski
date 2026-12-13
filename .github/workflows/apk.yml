@@ -74,7 +74,7 @@ jobs:
         working-directory: android/launcher
         env:
           ANDROID_SDK_ROOT: ${{ runner.workspace }}/android-sdk
-        run: ./gradlew assembleDebug --no-daemon --stacktrace --build-cache
+        run: ./gradlew assembleDebug --no-daemon --stacktrace --build-cache -DREVC_VENDORED_LIBRW=OFF
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
