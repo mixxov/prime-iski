@@ -43,6 +43,11 @@ if(ANDROID)
             GLESv3
             OpenSLES
     )
+    # The SDL2::SDL2 imported target is defined by cmake/android/AndroidConfig.cmake
+    # (included from android/launcher/app/CMakeLists.txt before this file runs).
+    if(TARGET SDL2::SDL2)
+        target_link_libraries(${EXECUTABLE} PRIVATE SDL2::SDL2)
+    endif()
 endif()
 
 target_include_directories(${EXECUTABLE}
