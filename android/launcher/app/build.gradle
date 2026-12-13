@@ -27,6 +27,11 @@ android {
         // codepdbh/revc-long-night-experimental-port. TouchControlsView.java
         // is shared source between the two, gated on this flag.
         buildConfigField "boolean", "IS_LONG_NIGHT_EDITION", "false"
+
+        // Game files go in a per-edition storage folder so flavors don't
+        // collide when the user installs more than one (applicationId already
+        // differs; GAME_FOLDER_NAME fills the role of the old hardcoded "reVC").
+        buildConfigField "String", "GAME_FOLDER_NAME", '"reVC"'
     }
 
     buildTypes {
