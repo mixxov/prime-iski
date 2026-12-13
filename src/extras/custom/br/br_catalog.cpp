@@ -1,0 +1,145 @@
+// br_catalog.cpp — see br_catalog.h
+#include "br_catalog.h"
+
+#include <algorithm>
+#include <cstring>
+#include <dirent.h>
+#include <sys/stat.h>
+
+#include "common.h"
+#include "br_mod.h"
+
+namespace br {
+
+static Catalog g_catalog;
+
+Catalog &GetCatalog() { return g_catalog; }
+
+static bool EndsWith(const std::string &s, const char *suffix)
+{
+	size_t n = strlen(suffix);
+	return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
+}
+
+static void AddDir(std::vector<std::unique_ptr<ZipArchive>> &out,
+                   const std::string &dir, bool recursive)
+{
+	DIR *d = opendir(dir.c_str());
+	if (!d)
+		return;
+	struct dirent *de;
+	while ((de = readdir(d)) != NULL) {
+		std::string name = de->d_name;
+		if (name == "." || name == "..")
+			continue;
+		std::string full = dir + "/" + name;
+		struct stat st;
+		if (stat(full.c_str(), &st) != 0)
+			continue;
+		if (S_ISDIR(st.st_mode)) {
+			if (recursive)
+				AddDir(out, full, recursive);
+			continue;
+		}
+		bool isArchive = EndsWith(name, ".bpc") || EndsWith(name, ".zip");
+		if (!isArchive)
+			continue;
+		auto z = std::make_unique<ZipArchive>();
+		if (z->Open(full.c_str())) {
+			debug("[BR] opened %s (%d members)\n", full.c_str(), (int)z->Entries().size());
+			out.push_back(std::move(z));
+		}
+	}
+	closedir(d);
+}
+
+int Catalog::Init(const char *root)
+{
+	m_archives.clear();
+	if (!root)
+		return 0;
+	std::string base(root);
+
+	// Order matters: mesh first (models), then textures, then audio/gui.
+	AddDir(m_archives, base + "/mesh", false);
+	AddDir(m_archives, base + "/textures", false);
+	AddDir(m_archives, base + "/audio", true);
+	if (m_archives.empty())
+		AddDir(m_archives, base, true); // fallback: scan everything
+
+	return (int)m_archives.size();
+}
+
+int Catalog::MemberCount() const
+{
+	int n = 0;
+	for (auto &a : m_archives)
+		n += (int)a->Entries().size();
+	return n;
+}
+
+const ZipEntry *Catalog::Find(const char *name) const
+{
+	for (auto &a : m_archives) {
+		const ZipEntry *e = a->Find(name);
+		if (e)
+			return e;
+	}
+	return nullptr;
+}
+
+bool Catalog::Read(const char *name, std::vector<uint8_t> &out)
+{
+	for (auto &a : m_archives) {
+		const ZipEntry *e = a->Find(name);
+		if (e && a->Read(*e, out))
+			return true;
+	}
+	return false;
+}
+
+void Catalog::DumpStats() const
+{
+	debug("[BR] catalog: %d archives, %d members\n", ArchiveCount(), MemberCount());
+}
+
+bool Catalog::SelfTestArrow()
+{
+	std::vector<uint8_t> raw;
+	if (!Read("arrow.mod", raw)) {
+		debug("[BR] selftest: arrow.mod not found\n");
+		return false;
+	}
+	std::vector<uint8_t> rw;
+	int variant = -1;
+	if (!DecryptMod(raw.data(), raw.size(), rw, &variant)) {
+		debug("[BR] selftest: DecryptMod failed\n");
+		return false;
+	}
+	bool ok = LooksLikeRwStream(rw.data(), rw.size());
+	debug("[BR] selftest arrow.mod: variant=%d, rw=%d bytes, looksRW=%d\n",
+	      variant, (int)rw.size(), ok ? 1 : 0);
+	if (ok)
+		DumpChunkTree(rw.data(), rw.size(), 3);
+	return ok;
+}
+
+bool InitFromStorage()
+{
+	const char *root = getenv("STORAGE_ROOT");
+	if (!root) {
+		debug("[BR] no STORAGE_ROOT, skipping cache init\n");
+		return false;
+	}
+	Catalog &cat = GetCatalog();
+	int n = cat.Init(root);
+	if (n == 0) {
+		debug("[BR] no .bpc archives under %s\n", root);
+		return false;
+	}
+	cat.DumpStats();
+	cat.SelfTestArrow();
+	return true;
+}
+
+} // namespace br

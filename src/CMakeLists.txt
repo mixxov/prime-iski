@@ -48,6 +48,10 @@ if(ANDROID)
     if(TARGET SDL2::SDL2)
         target_link_libraries(${EXECUTABLE} PRIVATE SDL2::SDL2)
     endif()
+
+    # zlib: deflate for Black Russia .bpc (ZIP) containers, see src/extras/custom/br.
+    find_package(ZLIB REQUIRED)
+    target_link_libraries(${EXECUTABLE} PRIVATE ZLIB::ZLIB)
 endif()
 
 target_include_directories(${EXECUTABLE}

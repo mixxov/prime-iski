@@ -15,6 +15,7 @@ long _dwOperatingSystemVersion;
 #include "skeleton.h"
 #include "platform.h"
 #include "crossplatform.h"
+#include "extras/custom/br/br_catalog.h"
 
 #include "main.h"
 #include "FileMgr.h"
@@ -1367,6 +1368,13 @@ main(int argc, char *argv[])
 #endif
         }
     }
+
+#if defined ANDROID
+    // Black Russia .bpc cache (VC/reVC fork): open ZIP containers and run a
+    // smoke parse of arrow.mod so the first launch logs whether the new asset
+    // pipeline is readable at all.
+    br::InitFromStorage();
+#endif
 
     /*
      * Initialize the platform independent data.
