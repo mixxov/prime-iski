@@ -70,11 +70,20 @@ jobs:
       - name: gradlew executable
         run: chmod +x android/launcher/gradlew
 
+      # librw is a git submodule of mrxenginner/reVC; we clone instead of
+      # relying on `git submodule` so the build doesn't need GitHub token
+      # setup for a private repo.
+      - name: Populate vendor/librw
+        run: |
+          set -e
+          rm -rf vendor/librw
+          git clone --depth=1 https://github.com/mrxenginner/librw.git vendor/librw
+
       - name: Build APK
         working-directory: android/launcher
         env:
           ANDROID_SDK_ROOT: ${{ runner.workspace }}/android-sdk
-        run: ./gradlew assembleDebug --no-daemon --stacktrace --build-cache -DREVC_VENDORED_LIBRW=OFF
+        run: ./gradlew assembleDebug --no-daemon --stacktrace --build-cache
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
