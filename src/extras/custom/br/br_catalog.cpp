@@ -44,7 +44,7 @@ static void AddDir(std::vector<std::unique_ptr<ZipArchive>> &out,
 		bool isArchive = EndsWith(name, ".bpc") || EndsWith(name, ".zip");
 		if (!isArchive)
 			continue;
-		auto z = std::make_unique<ZipArchive>();
+		std::unique_ptr<ZipArchive> z(new ZipArchive());
 		if (z->Open(full.c_str())) {
 			debug("[BR] opened %s (%d members)\n", full.c_str(), (int)z->Entries().size());
 			out.push_back(std::move(z));
