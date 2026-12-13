@@ -34,10 +34,14 @@ jobs:
       - name: Install Android SDK cmdline-tools
         run: |
           set -e
-          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          sdk="$ANDROID_SDK_ROOT"
+          # The GitHub-hosted image already has an outdated cmdline-tools
+          # dir; replace it with a fresh download of the current one.
           curl -sSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
+          rm -rf "$sdk/cmdline-tools"
           unzip -q /tmp/cmdline-tools.zip -d /tmp
-          mv /tmp/cmdline-tools/* "$ANDROID_SDK_ROOT/cmdline-tools/latest/"
+          mkdir -p "$sdk/cmdline-tools"
+          mv /tmp/cmdline-tools "$sdk/cmdline-tools/latest"
           rm -rf /tmp/cmdline-tools*
 
       - name: Accept licenses
@@ -51,7 +55,8 @@ jobs:
 
       - name: Install platform-tools, platforms, NDK and CMake
         run: |
-          yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" |
+          sdkmanager="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --sdk_root="$ANDROID_SDK_ROOT" \
             "platform-tools" "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;27.2.12479018" \
