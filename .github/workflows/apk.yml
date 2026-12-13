@@ -23,10 +23,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # librw: original RenderWare-replacement by aap (works with reVC's render calls,
-      # including getRenderScale / setRenderScale used in src/fakerw/fake.cpp).
+      # librw: mrxenginner/librw — the fork the upstream .gitmodules pins,
+      # the only one with the Android/GLES (SDL2) backend this port needs.
+      # (aap/librw upstream has no Android support: it always requires
+      # desktop find_package(OpenGL).)
       - name: Checkout librw
-        run: git clone --depth=1 https://github.com/aap/librw.git vendor/librw
+        run: git clone --depth=1 https://github.com/mrxenginner/librw.git vendor/librw
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
