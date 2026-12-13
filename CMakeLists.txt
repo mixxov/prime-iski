@@ -43,6 +43,12 @@ endif()
 set(${PROJECT}_VENDORED_LIBRW ON CACHE BOOL "Use vendored librw" FORCE)
 if(${PROJECT}_VENDORED_LIBRW)
     add_subdirectory(vendor/librw)
+    # aap/librw names its target plain `librw`; the `librw::` namespace only
+    # exists for installed packages (EXPORT ... NAMESPACE librw::). Game code
+    # links librw::librw, so give it an alias when built in-tree.
+    if(TARGET librw AND NOT TARGET librw::librw)
+        add_library(librw::librw ALIAS librw)
+    endif()
 else()
     find_package(librw REQUIRED)
 endif()

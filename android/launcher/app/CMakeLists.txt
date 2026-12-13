@@ -49,6 +49,13 @@ if(IS_DIRECTORY "${REVC_GAME_DIR}" AND EXISTS "${REVC_GAME_DIR}/CMakeLists.txt")
     message("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
     message(" ")
 
+    # Android renders through librw's GL3 backend over SDL2 (the game code is
+    # built with RW_GL3 + LIBRW_SDL2, see src/CMakeLists.txt). Without these
+    # the vendored librw configures its NULL platform and the gl3 symbols the
+    # game references (rw::gl3::Shader, shaderDecl, ...) never exist.
+    set(LIBRW_PLATFORM "GL3" CACHE STRING "" FORCE)
+    set(LIBRW_GL3_GFXLIB "SDL2" CACHE STRING "" FORCE)
+
     # Wire SDL2/OpenAL/mpg123 to the prebuilt per-ABI vendor binaries before
     # the game module's find_package() calls run.
     list(APPEND CMAKE_MODULE_PATH "${REVC_GAME_DIR}/cmake/android")
