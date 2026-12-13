@@ -31,6 +31,15 @@ set(SDL2_LIBRARY "${REVC_VENDOR_DIR}/sdl2/libs/Android/${ANDROID_ABI}/libSDL2.so
 # finds it (aap/librw doesn't honor find_package(SDL2) results in its headers).
 include_directories(SYSTEM "${REVC_VENDOR_DIR}/sdl2/include")
 
+# Import the prebuilt SDL2 .so as a CMake target so consumer code can link to it.
+if(NOT TARGET SDL2::SDL2)
+  add_library(SDL2::SDL2 SHARED IMPORTED GLOBAL)
+  set_target_properties(SDL2::SDL2 PROPERTIES
+    IMPORTED_LOCATION "${REVC_VENDOR_DIR}/sdl2/libs/Android/${ANDROID_ABI}/libSDL2.so"
+    IMPORTED_NO_SONAME TRUE
+  )
+endif()
+
 # --- OpenAL (consumed by CMake's builtin FindOpenAL.cmake) ----------------------------------
 set(OPENAL_INCLUDE_DIR "${REVC_VENDOR_DIR}/openal-soft/include" CACHE PATH "" FORCE)
 set(OPENAL_LIBRARY "${REVC_VENDOR_DIR}/openal-soft/libs/Android/${ANDROID_ABI}/libopenal.so" CACHE FILEPATH "" FORCE)
