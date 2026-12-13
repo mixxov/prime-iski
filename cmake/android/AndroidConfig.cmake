@@ -27,6 +27,10 @@ message(STATUS "AndroidConfig: wiring vendor libraries for ABI ${ANDROID_ABI} fr
 set(SDL2_INCLUDE_DIR "${REVC_VENDOR_DIR}/sdl2/include" CACHE PATH "" FORCE)
 set(SDL2_LIBRARY "${REVC_VENDOR_DIR}/sdl2/libs/Android/${ANDROID_ABI}/libSDL2.so" CACHE FILEPATH "" FORCE)
 
+# Add SDL2 include path globally so vendor/librw's rwgl3.h's `#include <SDL.h>`
+# finds it (aap/librw doesn't honor find_package(SDL2) results in its headers).
+include_directories(SYSTEM "${REVC_VENDOR_DIR}/sdl2/include")
+
 # --- OpenAL (consumed by CMake's builtin FindOpenAL.cmake) ----------------------------------
 set(OPENAL_INCLUDE_DIR "${REVC_VENDOR_DIR}/openal-soft/include" CACHE PATH "" FORCE)
 set(OPENAL_LIBRARY "${REVC_VENDOR_DIR}/openal-soft/libs/Android/${ANDROID_ABI}/libopenal.so" CACHE FILEPATH "" FORCE)
