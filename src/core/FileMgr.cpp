@@ -283,6 +283,13 @@ CFileMgr::LoadFile(const char *file, uint8 *buf, int maxlen, const char *mode)
 			return -1;
 #endif
 		len += n;
+		if (len >= maxlen) {
+#if defined ANDROID
+			__android_log_print(ANDROID_LOG_FATAL, "PRIME_FILEMGR",
+				"LoadFile overflow: file=%s len=%d maxlen=%d", file, (int)len, maxlen);
+#endif
+			debug("LoadFile overflow: %s", file);
+		}
 		assert(len < maxlen);
 	}while(n == 0x4000);
 	buf[len] = 0;
