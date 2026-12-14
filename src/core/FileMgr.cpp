@@ -6,6 +6,10 @@
 #include "common.h"
 #include "crossplatform.h"
 
+#if defined ANDROID
+#include <android/log.h>
+#endif
+
 #include "FileMgr.h"
 
 const char *_psGetUserFilesFolder();
