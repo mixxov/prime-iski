@@ -3,6 +3,7 @@
 
 #if defined ANDROID
 #include "br_catalog.h"
+#include "br_texture.h"
 #endif
 
 #include "Game.h"
@@ -325,8 +326,10 @@ void CGame::ShutdownRenderWare(void)
 bool CGame::InitialiseOnceAfterRW(void)
 {
 #if defined ANDROID
-	// RenderWare is up now — safe to try a real .mod -> RpClump canary.
+	// RenderWare is up now — safe to try a real .mod -> RpClump canary
+	// and a .btx -> RwTexture probe. Both are in-memory only for now.
 	br::DebugLoadModelAfterRw();
+	br::DebugLoadFirstTexture();
 #endif
 	TheText.Load();
 	CTimer::Initialise();
