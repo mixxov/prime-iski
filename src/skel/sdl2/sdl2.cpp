@@ -15,7 +15,7 @@ long _dwOperatingSystemVersion;
 #include "skeleton.h"
 #include "platform.h"
 #include "crossplatform.h"
-#include "extras/custom/br/br_catalog.h"
+#include "br_catalog.h"
 
 #include "main.h"
 #include "FileMgr.h"
