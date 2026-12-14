@@ -19,7 +19,8 @@ struct GlobalScene
 };
 extern GlobalScene Scene;
 
-extern uint8 work_buff[55000];
+// Black Russia's HANDLING.CFG is ~64 KiB; the stock 55000 overflows.
+extern uint8 work_buff[262144];
 extern char gString[256];
 extern char gString2[512];
 extern wchar gUString[256];
