@@ -72,11 +72,13 @@ public class GameActivity extends SDLActivity {
             gameDir.mkdirs();
         }
 
+        // The BR cache lives in the app-visible public folder (/sdcard/files),
+        // and scoped storage permits reading it without the "All files" toggle.
+        // On some vendor ROMs isExternalStorageManager() lies even after the
+        // appops grant — don't brick startup on that.
+        // if (!hasFullStorageAccess()) { requestFullStorageAccess(); finish(); return; }
         if (!hasFullStorageAccess()) {
             requestFullStorageAccess();
-            // El usuario reabre la app luego de conceder el permiso.
-            finish();
-            return;
         }
 
         ensureGameControllerDb(gameDir);
