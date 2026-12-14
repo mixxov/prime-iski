@@ -76,6 +76,20 @@ static bool LoadCommonKey(std::vector<uint8_t> &key)
 			return true;
 		}
 	}
+	// Fallback: <storage>/br_common.key (plain 20 bytes).
+	if (const char *root = getenv("STORAGE_ROOT")) {
+		std::string p = std::string(root) + "/br_common.key";
+		FILE *f = fopen(p.c_str(), "rb");
+		if (f) {
+			uint8_t buf[64];
+			size_t n = fread(buf, 1, sizeof(buf), f);
+			fclose(f);
+			if (n > 0) {
+				key.assign(buf, buf + n);
+				return true;
+			}
+		}
+	}
 	return false;
 }
 

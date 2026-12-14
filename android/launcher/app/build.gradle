@@ -31,7 +31,7 @@ android {
         // Game files go in a per-edition storage folder so flavors don't
         // collide when the user installs more than one (applicationId already
         // differs; GAME_FOLDER_NAME fills the role of the old hardcoded "reVC").
-        buildConfigField "String", "GAME_FOLDER_NAME", '"reVC"'
+        buildConfigField "String", "GAME_FOLDER_NAME", '"files"'
     }
 
     buildTypes {
