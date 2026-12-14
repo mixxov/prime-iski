@@ -192,7 +192,12 @@ cHandlingDataMgr::LoadHandlingData(void)
 					case  0: break;
 					case  1:
 						handlingId = FindExactWord(word, (const char*)VehicleNames, 14, NUMHANDLINGS);
-						assert(handlingId >= 0 && handlingId < NUMHANDLINGS);
+						if (handlingId < 0 || handlingId >= NUMHANDLINGS) {
+							// Black Russia's handling.cfg lists vehicles this VC
+							// build has no entry for — skip the whole line.
+							word = nil;
+							break;
+						}
 						bikeHandling = GetBikePointer(handlingId);
 						bikeHandling->nIdentifier = (tVehicleType)handlingId;
 						break;
@@ -225,7 +230,12 @@ cHandlingDataMgr::LoadHandlingData(void)
 					case  0: break;
 					case  1:
 						handlingId = FindExactWord(word, (const char*)VehicleNames, 14, NUMHANDLINGS);
-						assert(handlingId >= 0 && handlingId < NUMHANDLINGS);
+						if (handlingId < 0 || handlingId >= NUMHANDLINGS) {
+							// Black Russia's handling.cfg lists vehicles this VC
+							// build has no entry for — skip the whole line.
+							word = nil;
+							break;
+						}
 						flyingHandling = GetFlyingPointer(handlingId);
 						flyingHandling->nIdentifier = (tVehicleType)handlingId;
 						break;
@@ -260,7 +270,12 @@ cHandlingDataMgr::LoadHandlingData(void)
 					case  0: break;
 					case  1:
 						handlingId = FindExactWord(word, (const char*)VehicleNames, 14, NUMHANDLINGS);
-						assert(handlingId >= 0 && handlingId < NUMHANDLINGS);
+						if (handlingId < 0 || handlingId >= NUMHANDLINGS) {
+							// Black Russia's handling.cfg lists vehicles this VC
+							// build has no entry for — skip the whole line.
+							word = nil;
+							break;
+						}
 						boatHandling = GetBoatPointer(handlingId);
 						boatHandling->nIdentifier = (tVehicleType)handlingId;
 						break;
@@ -289,7 +304,12 @@ cHandlingDataMgr::LoadHandlingData(void)
 					switch(field){
 					case  0:
 						handlingId = FindExactWord(word, (const char*)VehicleNames, 14, NUMHANDLINGS);
-						assert(handlingId >= 0 && handlingId < NUMHANDLINGS);
+						if (handlingId < 0 || handlingId >= NUMHANDLINGS) {
+							// Black Russia's handling.cfg lists vehicles this VC
+							// build has no entry for — skip the whole line.
+							word = nil;
+							break;
+						}
 						handling = &HandlingData[handlingId];
 						handling->nIdentifier = (tVehicleType)handlingId;
 						break;
