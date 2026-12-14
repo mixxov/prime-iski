@@ -9,6 +9,13 @@
 #include "common.h"
 #include "br_mod.h"
 
+#if defined ANDROID
+#include <android/log.h>
+#define BRLOG(...) __android_log_print(ANDROID_LOG_INFO, "BRCACHE", __VA_ARGS__)
+#else
+#define BRLOG(...) debug(__VA_ARGS__)
+#endif
+
 namespace br {
 
 static Catalog g_catalog;
@@ -46,7 +53,7 @@ static void AddDir(std::vector<std::unique_ptr<ZipArchive>> &out,
 			continue;
 		std::unique_ptr<ZipArchive> z(new ZipArchive());
 		if (z->Open(full.c_str())) {
-			debug("[BR] opened %s (%d members)\n", full.c_str(), (int)z->Entries().size());
+			BRLOG("opened %s (%d members)", full.c_str(), (int)z->Entries().size());
 			out.push_back(std::move(z));
 		}
 	}
@@ -100,25 +107,24 @@ bool Catalog::Read(const char *name, std::vector<uint8_t> &out)
 
 void Catalog::DumpStats() const
 {
-	debug("[BR] catalog: %d archives, %d members\n", ArchiveCount(), MemberCount());
+	BRLOG("catalog: %d archives, %d members", ArchiveCount(), MemberCount());
 }
 
 bool Catalog::SelfTestArrow()
 {
 	std::vector<uint8_t> raw;
 	if (!Read("arrow.mod", raw)) {
-		debug("[BR] selftest: arrow.mod not found\n");
+		BRLOG("selftest: arrow.mod not found");
 		return false;
 	}
 	std::vector<uint8_t> rw;
 	int variant = -1;
 	if (!DecryptMod(raw.data(), raw.size(), rw, &variant)) {
-		debug("[BR] selftest: DecryptMod failed\n");
+		BRLOG("selftest: DecryptMod failed");
 		return false;
 	}
 	bool ok = LooksLikeRwStream(rw.data(), rw.size());
-	debug("[BR] selftest arrow.mod: variant=%d, rw=%d bytes, looksRW=%d\n",
-	      variant, (int)rw.size(), ok ? 1 : 0);
+	BRLOG("selftest arrow.mod: variant=%d, rw=%d bytes, looksRW=%d", variant, (int)rw.size(), ok ? 1 : 0);
 	if (ok)
 		DumpChunkTree(rw.data(), rw.size(), 3);
 	return ok;
@@ -128,13 +134,13 @@ bool InitFromStorage()
 {
 	const char *root = getenv("STORAGE_ROOT");
 	if (!root) {
-		debug("[BR] no STORAGE_ROOT, skipping cache init\n");
+		BRLOG("no STORAGE_ROOT");
 		return false;
 	}
 	Catalog &cat = GetCatalog();
 	int n = cat.Init(root);
 	if (n == 0) {
-		debug("[BR] no .bpc archives under %s\n", root);
+		BRLOG("no .bpc archives under %s", root);
 		return false;
 	}
 	cat.DumpStats();

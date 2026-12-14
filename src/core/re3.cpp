@@ -1255,6 +1255,12 @@ void re3_assert(const char *expr, const char *filename, unsigned int lineno, con
 #else
 	// TODO
 	printf("\nreVC ASSERT FAILED\n\tFile: %s\n\tLine: %d\n\tFunction: %s\n\tExpression: %s\n",filename,lineno,func,expr);
+#if defined ANDROID
+	// stdout is not captured by logcat for a native .so, so the assert would
+	// be invisible. Mirror it to logcat under a dedicated tag.
+	__android_log_print(ANDROID_LOG_FATAL, "PRIME_ASSERT",
+		"%s:%u %s: %s", filename, lineno, func, expr);
+#endif
 	assert(false);
 #endif
 }
