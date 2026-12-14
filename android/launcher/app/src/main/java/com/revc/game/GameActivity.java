@@ -72,7 +72,10 @@ public class GameActivity extends SDLActivity {
             gameDir.mkdirs();
         }
 
-        if (!hasFullStorageAccess()) {
+        // The cache lives in a public folder; scoped storage allows reading
+        // it. Vendor ROMs may also refuse to report MANAGE_EXTERNAL_STORAGE
+        // even when it is granted. Never brick startup on this check.
+        if (false && !hasFullStorageAccess()) {
             requestFullStorageAccess();
             // El usuario reabre la app luego de conceder el permiso.
             finish();
