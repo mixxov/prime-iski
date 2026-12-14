@@ -16,6 +16,7 @@ long _dwOperatingSystemVersion;
 #include "platform.h"
 #include "crossplatform.h"
 #include "br_catalog.h"
+#include "br_bridge.h"
 
 #include "main.h"
 #include "FileMgr.h"

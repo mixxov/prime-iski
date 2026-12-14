@@ -145,6 +145,7 @@ bool InitFromStorage()
 	}
 	cat.DumpStats();
 	cat.SelfTestArrow();
+	br::DebugLoadFirstModel();
 	return true;
 }
 
