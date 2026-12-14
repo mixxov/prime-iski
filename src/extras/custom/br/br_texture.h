@@ -1,8 +1,8 @@
-// br_texture.h — загрузчик BR .btx (KTX 11 + ASTC / RGBA8 / ETC1).
+// br_texture.h — BR .btx loader (KTX 11 + ASTC / RGBA8 / ETC1).
 //
-// Три кодека по плану: ASTC 6x6 (основной), RGBA8 (raw), ETC1 (меньшинство).
-// На Android/GLES3.2 ASTC грузится аппаратно (GL_KHR_texture_compression_astc_ldr),
-// декодер нужен только для десктопа и ETC1.
+// Three codecs per plan: ASTC 6x6, RGBA8 (raw), ETC1.
+// On Android/GLES3.2 ASTC uploads natively via glCompressedTexImage2D;
+// a decoder is only needed on desktop/old GPUs and for ETC1.
 #pragma once
 
 #include "rwcore.h"
@@ -21,17 +21,16 @@ struct BtxInfo {
 	RwUInt32 glInternalFormat = 0;
 };
 
-// Информация без распаковки пикселей.
+// Header-only inspection, no pixel decoding.
 bool ParseBtxHeader(const void *data, size_t size, BtxInfo *out);
 
-// Загрузка .btx как RwTexture.
-//  - RGBA8: RwImage → RwRaster → RwTexture (straightforward)
-//  - ASTC на GLES3: glCompressedTexImage2D; здесь пока простой путь через
-//    RwRasterCreate + lock/memcpy после декода (fallback).
-//  - ETC1: требует декодера; пока возвращает nullptr с логом.
+// Load .btx as RwTexture.
+//  - RGBA8: RwImage -> RwRaster -> RwTexture
+//  - ASTC: compressed GL path still pending (logs exact payload)
+//  - ETC1: needs a decoder (returns nullptr, logged)
 RwTexture *LoadBtxAsTexture(const char *name);
 
-// Отладочная загрузка первой текстуры (после Rw-инициализации).
+// Debug probe, call only after Rw init.
 void DebugLoadFirstTexture();
 
 } // namespace br
