@@ -34,15 +34,15 @@ import java.io.OutputStream;
  * carpeta "reVC" (por ej. "Almacenamiento interno/reVC").
  *
  * Evita depender de Android/data/com.revc.game/files o de un OBB, que la
- * mayor├нa de usuarios no sabe ubicar ni gestionar.
+ * mayoría de usuarios no sabe ubicar ni gestionar.
  */
 public class GameActivity extends SDLActivity {
 
     /**
-     * Nombre de la carpeta con los archivos del juego, en la ra├нz del almacenamiento
+     * Nombre de la carpeta con los archivos del juego, en la raíz del almacenamiento
      * interno. Viene de BuildConfig (ver productFlavors en build.gradle) para que
-     * cada edici├│n (standard, longnight, ...) use su propia carpeta sin tocar la
-     * de las dem├бs -- son apps instaladas por separado (applicationId distinto).
+     * cada edición (standard, longnight, ...) use su propia carpeta sin tocar la
+     * de las demás -- son apps instaladas por separado (applicationId distinto).
      */
     public static final String GAME_FOLDER_NAME = BuildConfig.GAME_FOLDER_NAME;
 
@@ -54,16 +54,16 @@ public class GameActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Android exige llamar a super.onCreate() siempre, sin importar qu├й
-        // rama tomemos despu├йs (si no, ActivityThread tira
+        // Android exige llamar a super.onCreate() siempre, sin importar qué
+        // rama tomemos después (si no, ActivityThread tira
         // SuperNotCalledException y la app crashea antes de mostrar nada).
         // SDLActivity.onCreate() carga las libs nativas y prepara la
         // superficie, pero el hilo nativo (SDLThread, donde arranca
-        // realmente el motor) no se lanza ah├н -- se lanza reci├йn en
-        // handleNativeState() cuando la superficie est├б lista Y onResume()
-        // ya se llam├│. Por eso, si falta el permiso, alcanza con hacer
+        // realmente el motor) no se lanza ahí -- se lanza recién en
+        // handleNativeState() cuando la superficie está lista Y onResume()
+        // ya se llamó. Por eso, si falta el permiso, alcanza con hacer
         // finish() antes de que la activity llegue a onResume(): la
-        // superficie nunca se vuelve v├бlida y el motor nunca llega a
+        // superficie nunca se vuelve válida y el motor nunca llega a
         // intentar leer archivos que no puede.
         super.onCreate(savedInstanceState);
 
@@ -72,10 +72,7 @@ public class GameActivity extends SDLActivity {
             gameDir.mkdirs();
         }
 
-        // The cache lives in a public folder; scoped storage allows reading
-        // it. Vendor ROMs may also refuse to report MANAGE_EXTERNAL_STORAGE
-        // even when it is granted. Never brick startup on this check.
-        if (false && !hasFullStorageAccess()) {
+        if (!hasFullStorageAccess()) {
             requestFullStorageAccess();
             // El usuario reabre la app luego de conceder el permiso.
             finish();
@@ -108,23 +105,23 @@ public class GameActivity extends SDLActivity {
 
     @Override
     protected String[] getLibraries() {
-        // El target de CMake se llama "reVC" (may├║scula incluida, ver
+        // El target de CMake se llama "reVC" (mayúscula incluida, ver
         // /CMakeLists.txt), por lo que el binario resultante es
-        // "libreVC.so". El nombre ac├б debe coincidir EXACTO: Android es
-        // case-sensitive y System.loadLibrary("revc") jam├бs encontrar├нa
+        // "libreVC.so". El nombre acá debe coincidir EXACTO: Android es
+        // case-sensitive y System.loadLibrary("revc") jamás encontraría
         // "libreVC.so".
         return new String[]{"SDL2", "openal", "mpg123", "prime-engine"};
     }
 
     /**
      * gamecontrollerdb.txt es la base de mapeos de SDL2 para reconocer
-     * mandos f├нsicos (sobre todo Bluetooth gen├йricos que Android no
-     * identifica como "GameController" de por s├н -- sin esta base, SDL2 no
-     * sabe qu├й bot├│n f├нsico corresponde a cada bot├│n l├│gico, D-Pad
+     * mandos físicos (sobre todo Bluetooth genéricos que Android no
+     * identifica como "GameController" de por sí -- sin esta base, SDL2 no
+     * sabe qué botón físico corresponde a cada botón lógico, D-Pad
      * incluido). No es contenido del juego -- es la base de datos
      * open-source de SDL (https://github.com/mdqinc/SDL_GameControllerDB,
-     * licencia MIT), as├н que la empaquetamos en la app y la copiamos sola
-     * a la carpeta del juego si todav├нa no est├б, en vez de depender de que
+     * licencia MIT), así que la empaquetamos en la app y la copiamos sola
+     * a la carpeta del juego si todavía no está, en vez de depender de que
      * el usuario la traiga junto con sus propios archivos.
      */
     private void ensureGameControllerDb(File gameDir) {
@@ -136,20 +133,14 @@ public class GameActivity extends SDLActivity {
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
         } catch (IOException e) {
-            // No cr├нtico: sin esto, algunos mandos gen├йricos no se
-            // reconocen, pero el juego sigue funcionando con los que s├н
-            // (y con los controles t├бctiles) igual.
+            // No crítico: sin esto, algunos mandos genéricos no se
+            // reconocen, pero el juego sigue funcionando con los que sí
+            // (y con los controles táctiles) igual.
         }
     }
 
     private boolean hasFullStorageAccess() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Some vendor ROMs report isExternalStorageManager()==false even
-            // after appops granted MANAGE_EXTERNAL_STORAGE. Trust the actual
-            // ability to read the cache folder instead.
-            File dir = getGameDir();
-            if (dir.exists() && dir.canRead())
-                return true;
             return Environment.isExternalStorageManager();
         }
         return ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
@@ -158,8 +149,8 @@ public class GameActivity extends SDLActivity {
 
     private void requestFullStorageAccess() {
         Toast.makeText(this,
-                "Conced├й el permiso \"Todos los archivos\" y volv├й a abrir reVC.\n"
-                        + "Copi├б los archivos del juego en: Almacenamiento interno/" + GAME_FOLDER_NAME,
+                "Concedé el permiso \"Todos los archivos\" y volvé a abrir reVC.\n"
+                        + "Copiá los archivos del juego en: Almacenamiento interno/" + GAME_FOLDER_NAME,
                 Toast.LENGTH_LONG).show();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
