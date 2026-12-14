@@ -8,6 +8,7 @@
 
 #include "common.h"
 #include "br_mod.h"
+#include "br_bridge.h"
 
 #if defined ANDROID
 #include <android/log.h>
