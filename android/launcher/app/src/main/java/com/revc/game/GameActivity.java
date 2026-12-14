@@ -110,7 +110,7 @@ public class GameActivity extends SDLActivity {
         // "libreVC.so". El nombre acá debe coincidir EXACTO: Android es
         // case-sensitive y System.loadLibrary("revc") jamás encontraría
         // "libreVC.so".
-        return new String[]{"SDL2", "openal", "mpg123", "reVC"};
+        return new String[]{"SDL2", "openal", "mpg123", "prime-engine"};
     }
 
     /**
