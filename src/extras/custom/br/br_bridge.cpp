@@ -26,10 +26,11 @@ RpClump *br::LoadModAsClump(const char *name)
 		BRLOG("model %s: DecryptMod failed", name);
 		return nullptr;
 	}
-	if (!NormalizeRwSizes(rw, rw.size())) {
-		BRLOG("model %s: NormalizeRwSizes failed", name);
-		return nullptr;
-	}
+	// BR и librw используют ОДНО соглашение: size НЕ включает 12-байтный
+	// заголовок (подтверждено эталоном brformats.h:writeNode). Никакого
+	// "size += 12" — он даёт чтение на 12 байт дальше и stack corruption.
+	BRLOG("model %s: variant=%d, rw=%d bytes (no size fixup)",
+	      name, variant, (int)rw.size());
 
 	RwMemory mem;
 	mem.start = rw.data();
