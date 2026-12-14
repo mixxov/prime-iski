@@ -138,7 +138,7 @@ void
 cHandlingDataMgr::LoadHandlingData(void)
 {
 	char *start, *end;
-	char line[201];	// weird value
+	char line[1024];	// Black Russia's handling.cfg has lines > 200 chars
 	char delim[4];	// not sure
 	char *word;
 	int field, handlingId;
@@ -170,8 +170,11 @@ cHandlingDataMgr::LoadHandlingData(void)
 		// CRs are left untouched. we assume every line ends in one
 		lineLength--;
 #endif
-		strncpy(line, start, lineLength);
-		line[lineLength] = '\0';
+		int32 copyLen = lineLength;
+		if (copyLen >= (int32)sizeof(line))
+			copyLen = (int32)sizeof(line) - 1;
+		strncpy(line, start, copyLen);
+		line[copyLen] = '\0';
 		start = end+1;
 		end = start+1;
 
