@@ -141,6 +141,12 @@ public class GameActivity extends SDLActivity {
 
     private boolean hasFullStorageAccess() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Some vendor ROMs report isExternalStorageManager()==false even
+            // after appops granted MANAGE_EXTERNAL_STORAGE. Trust the actual
+            // ability to read the cache folder instead.
+            File dir = getGameDir();
+            if (dir.exists() && dir.canRead())
+                return true;
             return Environment.isExternalStorageManager();
         }
         return ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
