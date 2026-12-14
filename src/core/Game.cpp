@@ -1,6 +1,10 @@
 #include "common.h"
 #include "platform.h"
 
+#if defined ANDROID
+#include "br_catalog.h"
+#endif
+
 #include "Game.h"
 #include "main.h"
 #include "RwHelper.h"
@@ -320,6 +324,10 @@ void CGame::ShutdownRenderWare(void)
 
 bool CGame::InitialiseOnceAfterRW(void)
 {
+#if defined ANDROID
+	// RenderWare is up now — safe to try a real .mod -> RpClump canary.
+	br::DebugLoadModelAfterRw();
+#endif
 	TheText.Load();
 	CTimer::Initialise();
 	CTempColModels::Initialise();

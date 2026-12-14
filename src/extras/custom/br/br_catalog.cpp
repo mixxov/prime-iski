@@ -134,20 +134,29 @@ bool Catalog::SelfTestArrow()
 bool InitFromStorage()
 {
 	const char *root = getenv("STORAGE_ROOT");
-	if (!root) {
-		BRLOG("no STORAGE_ROOT");
-		return false;
-	}
 	Catalog &cat = GetCatalog();
-	int n = cat.Init(root);
+	int n = root ? cat.Init(root) : 0;
 	if (n == 0) {
-		BRLOG("no .bpc archives under %s", root);
+		// Today the BR cache lives in /sdcard/files, not in the VC game folder
+		// passed via --dir. Fall back there before giving up.
+		n = cat.Init("/sdcard/files");
+	}
+	if (n == 0) {
+		BRLOG("no .bpc archives under %s or /sdcard/files", root ? root : "(no STORAGE_ROOT)");
 		return false;
 	}
 	cat.DumpStats();
 	cat.SelfTestArrow();
-	br::DebugLoadFirstModel();
 	return true;
+}
+
+// RpClumpStreamRead touches RenderWare state — must run only after
+// rsRWINITIALIZE, never in InitFromStorage() (which may run before it).
+void DebugLoadModelAfterRw()
+{
+	GetCatalog().DumpStats();
+	GetCatalog().SelfTestArrow();
+	br::DebugLoadFirstModel();
 }
 
 } // namespace br

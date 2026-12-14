@@ -38,4 +38,7 @@ Catalog &GetCatalog();
 // и делает smoke-разбор arrow.mod, если кеш найден.
 bool InitFromStorage();
 
+// RpClumpStreamRead — только после rsRWINITIALIZE.
+void DebugLoadModelAfterRw();
+
 } // namespace br
