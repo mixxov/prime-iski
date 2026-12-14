@@ -162,7 +162,14 @@ static bool FixRange(std::vector<uint8_t> &buf, size_t start, size_t end, int de
 		uint32_t sz = rd32(&buf[p + 4]);
 		if (id == 0 && sz == 0)
 			break; // zero padding
-		if (sz == 0 || p + 12 + sz > end)
+		if (sz == 0) {
+			// Empty Extension/other chunk: legal in BR streams. Its size
+			// becomes just the 12-byte header in standard RW.
+			wr32(&buf[p + 4], 12);
+			p += 12;
+			continue;
+		}
+		if (p + 12 + sz > end)
 			return false;
 		// standard-RW size includes the 12-byte header
 		wr32(&buf[p + 4], sz + 12);
