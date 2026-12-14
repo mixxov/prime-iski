@@ -77,7 +77,14 @@ jobs:
         working-directory: android/launcher
         env:
           ANDROID_SDK_ROOT: ${{ runner.workspace }}/android-sdk
-        run: ./gradlew assembleDebug --no-daemon --stacktrace --build-cache
+        run: ./gradlew assembleDebug --no-daemon --stacktrace --build-cache 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
