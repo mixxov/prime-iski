@@ -141,7 +141,8 @@ JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeEnterPassenger(JNIEnv *e
 	}
 }
 
-JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeHasVehicleNearby(JNIEnv *env, jobject obj)
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_revc_game_TouchControlsView_nativeHasVehicleNearby(JNIEnv *env, jobject obj)
 {
 	return NearestEnterableVehicle() != nullptr ? JNI_TRUE : JNI_FALSE;
 }
