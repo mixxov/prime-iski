@@ -14,6 +14,8 @@
 #include "PlayerInfo.h"
 #include "CutsceneMgr.h"
 #include "General.h"
+#include "Pools.h"
+#include "Vehicle.h"
 
 TouchPadState g_TouchState = {};
 
@@ -95,6 +97,40 @@ Java_com_revc_game_TouchControlsView_nativeSkipCutscene(JNIEnv *env, jobject obj
 		return; // faststricmp returns false when the strings match
 
 	CCutsceneMgr::FinishCutscene();
+}
+
+// BR mobile "passenger" button: reVC has no separate pad binding, so pick the
+// closest enterable vehicle and set the same objective the game uses in
+// CPlayerInfo::Process when entering as a passenger.
+JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeEnterPassenger(JNIEnv *env, jobject obj)
+{
+	CPlayerPed *player = FindPlayerPed();
+	if (!player || player->InVehicle())
+		return;
+
+	CVehiclePool *pool = CPools::GetVehiclePool();
+	if (!pool)
+		return;
+
+	const CVector &pos = player->GetPosition();
+	CVehicle *best = nullptr;
+	float bestDist2 = 36.0f; // ~6 units
+
+	for (int i = 0; i < pool->GetSize(); i++) {
+		CVehicle *veh = pool->GetAt(i);
+		if (!veh || !veh->CanPedEnterCar() || veh == player->m_pMyVehicle)
+			continue;
+		const CVector &vpos = veh->GetPosition();
+		float dx = vpos.x - pos.x, dy = vpos.y - pos.y;
+		float d2 = dx * dx + dy * dy;
+		if (d2 < bestDist2) {
+			bestDist2 = d2;
+			best = veh;
+		}
+	}
+
+	if (best)
+		player->SetObjective(OBJECTIVE_ENTER_CAR_AS_PASSENGER, best);
 }
 
 // 0 = frontend/menu, 1 = on foot, 2 = in a vehicle, 3 = cutscene playing.

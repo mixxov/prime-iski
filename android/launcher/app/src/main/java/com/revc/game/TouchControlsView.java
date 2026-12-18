@@ -13,6 +13,7 @@ import android.graphics.RectF;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.DisplayCutout;
 import android.view.MotionEvent;
 import android.view.View;
@@ -49,6 +50,7 @@ public class TouchControlsView extends View {
     // BR artwork straight from the mounted .btx/.bpc archives: returns
     // {width, height, ARGB...}, or null while the engine is still booting.
     private static native int[] nativeDecodeBtx(String name);
+    private static native void nativeEnterPassenger();
 
     private static final int STICK_LEFT = 0;
     private static final int STICK_RIGHT = 1;
@@ -69,6 +71,10 @@ public class TouchControlsView extends View {
     private static final int BTN_DPAD_DOWN = 13;
     private static final int BTN_DPAD_LEFT = 14;
     private static final int BTN_DPAD_RIGHT = 15;
+    private static final int BTN_PASSENGER = 16; // BR: enter car as passenger
+
+    private static final long DOUBLE_TAP_MS = 350L;
+    private static final long CROUCH_HOLD_MS = 320L;
 
     private static final int CONTEXT_MENU = 0;
     private static final int CONTEXT_ON_FOOT = 1;
@@ -151,6 +157,7 @@ public class TouchControlsView extends View {
             new Button(BTN_DPAD_DOWN, "↓"),
             new Button(BTN_DPAD_LEFT, "←"),
             new Button(BTN_DPAD_RIGHT, "→"),
+            new Button(BTN_PASSENGER, "ПАСС"),
     };
 
     private int width, height;
@@ -249,6 +256,13 @@ public class TouchControlsView extends View {
                 layoutControls();
                 invalidate();
             }
+
+            // Double-hold of the movement stick (finger resting still) = duck.
+            if (leftStick.pointerId != -1 && !crouchActive
+                    && SystemClock.uptimeMillis() - stickLastMoveMs > CROUCH_HOLD_MS) {
+                crouchActive = true;
+                nativeSetButton(BTN_L3, true);
+            }
             contextPoller.postDelayed(this, 200);
         }
     };
@@ -259,10 +273,20 @@ public class TouchControlsView extends View {
     // missing falls back to the old PNG so the controls never go blank.
     private Bitmap icRun, icJump, icShoot, icEnterVehicle, icExitVehicle,
             icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn,
-            icNitro, icPunch, icCrouch, brStickBg, brStickKnob;
+            icNitro, icPunch, icCrouch, icPassenger, icMic, brStickBg, brStickKnob;
     private boolean iconsLoaded;
     private int iconProbeTick;
     private Context viewContext;
+
+    // GTA-SA-mobile style gestures on the single stick / run button.
+    private long lastRunDownMs;
+    private boolean runWasDoubleTap;
+    private final Handler gestureHandler = new Handler(Looper.getMainLooper());
+    private final Runnable releaseJump = new Runnable() {
+        @Override public void run() { nativeSetButton(BTN_SQUARE, false); }
+    };
+    private long stickLastMoveMs;
+    private boolean crouchActive;
 
     private Bitmap loadIcon(Context context, int resId) {
         return BitmapFactory.decodeResource(context.getResources(), resId);
@@ -314,6 +338,8 @@ public class TouchControlsView extends View {
         icHorn = brIcon("hud2_horn", R.drawable.ic_horn);
         icNitro = brIcon("hud2_nitro", R.drawable.ic_accelerate);
         icCrouch = brIcon("hud_crouch", R.drawable.ic_run);
+        icPassenger = brIcon("hud2_car", R.drawable.ic_enter_vehicle);
+        icMic = brIcon("hud2_micro_active", R.drawable.ic_phone);
         brStickBg = brBitmap("hud2_move_bg");
         brStickKnob = brBitmap("hud2_move_stick");
         layoutControls();
@@ -416,8 +442,9 @@ public class TouchControlsView extends View {
         // just the small visual circle -- a finger can land anywhere there to
         // start dragging. Buttons still win ties (checked first in
         // handleDown), so this doesn't steal taps meant for them.
-        float midX = (areaLeft + areaRight) / 2f;
-        rightStick.grabZone.set(midX, areaTop, areaRight, areaBottom);
+        // BR/GTA-SA mobile: the camera is dragged anywhere, not just the right
+        // half. Buttons and the movement stick are checked first on touch-down.
+        rightStick.grabZone.set(areaLeft, areaTop, areaRight, areaBottom);
 
         baseLabelSize = baseRadius * 0.3f;
         labelPaint.setTextSize(baseLabelSize);
@@ -528,100 +555,61 @@ public class TouchControlsView extends View {
     }
 
     private void layoutOnFoot(float margin, float baseRadius) {
+        // GTA SA mobile: one movement stick; the camera is dragged anywhere on
+        // the right side of the screen (the invisible look pad).
         leftStick.visible = true;
-        rightStick.visible = true;
+        rightStick.visible = false;
 
-        b(BTN_CROSS).label = "CORRER";
+        final float runR = baseRadius * 0.45f;
+        final float runCx = areaRight - margin - runR * 0.95f;
+        final float runCy = areaBottom - margin - runR * 0.95f;
+
+        // Hold = run, double tap = jump (gesture handled in handleDown).
+        b(BTN_CROSS).label = "БЕГ";
         b(BTN_CROSS).icon = icRun;
-        b(BTN_SQUARE).label = "SALTAR";
-        b(BTN_SQUARE).icon = icJump;
-        b(BTN_CIRCLE).label = "DISPARAR";
-        b(BTN_CIRCLE).icon = icShoot;
-        b(BTN_TRIANGLE).label = "SUBIR";
+        placeCircle(BTN_CROSS, runCx, runCy, runR);
+
+        // Attack / punch (also fires the equipped weapon).
+        b(BTN_CIRCLE).label = "УДАР";
+        b(BTN_CIRCLE).icon = icPunch;
+        placeCircle(BTN_CIRCLE, runCx, runCy - runR * 2.15f, runR * 0.88f);
+
+        // Enter as driver, and next to it as passenger.
+        b(BTN_TRIANGLE).label = "ВОЙТИ";
         b(BTN_TRIANGLE).icon = icEnterVehicle;
+        placeCircle(BTN_TRIANGLE, runCx + runR * 0.12f, runCy - runR * 4.0f, runR * 0.82f);
 
-        // Face buttons, diamond above the right stick.
-        float faceCx = rightStick.center.x;
-        float faceCy = rightStick.center.y - baseRadius * 2.0f;
-        float btnR = baseRadius * 0.34f;
-        float spread = btnR * 1.7f;
-        placeCircle(BTN_TRIANGLE, faceCx, faceCy - spread, btnR);
-        placeCircle(BTN_CROSS, faceCx, faceCy + spread, btnR);
-        placeCircle(BTN_SQUARE, faceCx - spread, faceCy, btnR);
-        placeCircle(BTN_CIRCLE, faceCx + spread, faceCy, btnR);
+        b(BTN_PASSENGER).label = "ПАСС";
+        b(BTN_PASSENGER).icon = icPassenger;
+        placeCircle(BTN_PASSENGER, runCx - runR * 2.15f, runCy - runR * 3.7f, runR * 0.82f);
 
-        // L1/L2/R1/R2, in a row above the left stick. Centers need to be at
-        // least 2*shR apart or the circles themselves overlap -- give them a
-        // clear gap on top of that.
-        float shR = baseRadius * 0.3f;
-        float shGap = shR * 2.5f;
-        float rowY = leftStick.center.y - baseRadius * 2.05f;
-        placeCircle(BTN_L2, leftStick.center.x - shGap * 1.5f, rowY, shR);
-        placeCircle(BTN_L1, leftStick.center.x - shGap * 0.5f, rowY, shR);
-        placeCircle(BTN_R1, leftStick.center.x + shGap * 0.5f, rowY, shR);
-        placeCircle(BTN_R2, leftStick.center.x + shGap * 1.5f, rowY, shR);
+        // Microphone on the left, like the BR mobile HUD.
+        b(BTN_L1).label = "МИКРО";
+        b(BTN_L1).icon = icMic;
+        placeCircle(BTN_L1, areaLeft + margin + runR * 0.7f,
+                areaTop + (areaBottom - areaTop) * 0.55f, runR * 0.72f);
 
-        b(BTN_L1).label = "TEL";
-        b(BTN_L1).icon = icPhone;
-        b(BTN_R1).label = "APUNTAR";
-        b(BTN_R1).icon = icAim;
-
-        // Duck (L3 -- CPad::DuckJustDown() reads LeftShock, the left stick
-        // click). Was never placed on foot at all, so there was no way to
-        // agacharse. Same spot layoutVehicle() already uses for L3/horn:
-        // centered above the L1/L2/R1/R2 row.
-        placeCircle(BTN_L3, leftStick.center.x, rowY - shR * 2.2f, shR);
-        b(BTN_L3).label = "AGACHAR";
-
-        // D-Pad Left/Right, flanking L3 -- Long Night edition only. Its NPC
-        // dialogue prompts (e.g. talking to the SWAT character) read a
-        // keyboard-bound yes/no choice that the PS2 build auto-detects as
-        // D-Pad Left/Right (confirmed by a modder who works on Long
-        // Night's scripting) -- left = yes, right = no. Not a vanilla VC
-        // mechanic, so this stays out of the standard edition's layout.
-        // Arrows instead of "SÍ"/"NO" text so it reads the same regardless
-        // of the player's language.
-        if (BuildConfig.IS_LONG_NIGHT_EDITION) {
-            placeCircle(BTN_DPAD_LEFT, leftStick.center.x - shR * 2.6f, rowY - shR * 2.2f, shR);
-            placeCircle(BTN_DPAD_RIGHT, leftStick.center.x + shR * 2.6f, rowY - shR * 2.2f, shR);
-            b(BTN_DPAD_LEFT).label = "←";
-            b(BTN_DPAD_RIGHT).label = "→";
-        }
-
-        // Look behind (R3 -- CPad::GetLookBehindForPed() reads RightShock,
-        // the right stick click). BTN_R3 was never placed in ANY context at
-        // all -- not just missing here, genuinely unreachable by touch.
-        // Mods that read a raw pad button via IS_BUTTON_PRESSED/
-        // GET_PAD_STATE (button id 19 = RightShock, see
-        // CRunningScript::GetPadState) for their own custom prompts --
-        // e.g. a yes/no choice -- would be just as stuck.
-        placeCircle(BTN_R3, faceCx, faceCy - spread - btnR * 1.9f, shR);
-        b(BTN_R3).label = "MIRAR\nATRÁS";
-
-        // Select (camera view), top area but clear of the radar (top-left,
-        // see RADAR_LEFT/TOP/WIDTH/HEIGHT in Radar.h -- roughly the left 21%
-        // of the screen). Round, like every other icon button now, instead
-        // of a wide rect the round artwork would get squashed into.
-        float camR = baseRadius * 0.32f;
+        // Camera view switch (kept clear of the radar in the top-left corner).
+        float camR = baseRadius * 0.26f;
         float camCx = Math.max(areaLeft + margin + camR, areaLeft + (areaRight - areaLeft) * 0.24f);
         placeCircle(BTN_SELECT, camCx, areaTop + margin + camR, camR);
         b(BTN_SELECT).label = "CAM";
         b(BTN_SELECT).icon = icCamera;
 
-        // Start (pause), top-right corner.
-        placeRect(BTN_START, areaRight - margin - baseRadius * 0.7f, areaTop + margin, areaRight - margin, areaTop + margin + baseRadius * 0.35f);
+        // Pause / menu, top-right corner.
+        placeRect(BTN_START, areaRight - margin - baseRadius * 0.7f, areaTop + margin,
+                areaRight - margin, areaTop + margin + baseRadius * 0.35f);
         b(BTN_START).label = "≡";
     }
 
     private void layoutVehicle(float margin, float baseRadius) {
         leftStick.visible = true;  // steering
-        rightStick.visible = true; // camera
+        rightStick.visible = false; // camera is a drag anywhere on the right side
 
-        // Big gas/brake pedals, stacked to the right of the right stick area,
-        // large enough to hit reliably without looking.
-        float pedalW = baseRadius * 0.9f;
-        float pedalH = baseRadius * 1.0f;
-        float px = rightStick.center.x - baseRadius * 2.1f;
+        // Gas/brake stacked on the right, like the BR vehicle HUD.
+        float pedalW = baseRadius * 0.82f;
+        float pedalH = baseRadius * 0.9f;
+        float px = areaRight - margin - pedalW * 0.55f;
         placeRect(BTN_CROSS, px - pedalW / 2, areaBottom - margin - pedalH, px + pedalW / 2, areaBottom - margin);
         placeRect(BTN_SQUARE, px - pedalW / 2, areaBottom - margin - pedalH * 2.1f, px + pedalW / 2, areaBottom - margin - pedalH * 1.1f);
         b(BTN_CROSS).label = "GAS";
@@ -630,8 +618,8 @@ public class TouchControlsView extends View {
         b(BTN_SQUARE).icon = icBrake;
 
         float btnR = baseRadius * 0.32f;
-        float faceCx = rightStick.center.x;
-        float faceCy = rightStick.center.y - baseRadius * 2.1f;
+        float faceCx = px;
+        float faceCy = areaBottom - margin - pedalH * 3.1f;
         placeCircle(BTN_TRIANGLE, faceCx, faceCy - btnR * 1.6f, btnR);
         placeCircle(BTN_CIRCLE, faceCx, faceCy + btnR * 1.6f, btnR);
         b(BTN_TRIANGLE).label = "SALIR";
@@ -1120,6 +1108,29 @@ public class TouchControlsView extends View {
         // bigger than its drawn circle and can reach into a nearby button's
         // hitRect, but landing an exact tap inside a button should always
         // hit that button, not the stick behind it.
+        if (currentContext == CONTEXT_ON_FOOT) {
+            Button run = b(BTN_CROSS);
+            if (run.visible && run.hitRect.contains(x, y)) {
+                long now = SystemClock.uptimeMillis();
+                if (now - lastRunDownMs < DOUBLE_TAP_MS) {
+                    // Double tap on the run button = jump.
+                    lastRunDownMs = 0L;
+                    runWasDoubleTap = true;
+                    gestureHandler.removeCallbacks(releaseJump);
+                    nativeSetButton(BTN_SQUARE, true);
+                    gestureHandler.postDelayed(releaseJump, 140L);
+                    return;
+                }
+                lastRunDownMs = now;
+                runWasDoubleTap = false;
+            }
+            Button pass = b(BTN_PASSENGER);
+            if (pass.visible && pass.hitRect.contains(x, y)) {
+                nativeEnterPassenger();
+                return;
+            }
+        }
+
         for (Button btn : buttons) {
             if (btn.visible && btn.pointerId == -1 && btn.hitRect.contains(x, y)) {
                 btn.pointerId = pointerId;
@@ -1136,10 +1147,14 @@ public class TouchControlsView extends View {
         }
         if (leftStick.visible && leftStick.pointerId == -1 && within(leftStick, x, y)) {
             leftStick.pointerId = pointerId;
+            stickLastMoveMs = SystemClock.uptimeMillis();
             updateStick(leftStick, x, y);
             return;
         }
-        if (rightStick.visible && rightStick.pointerId == -1 && within(rightStick, x, y)) {
+        // The camera pad is deliberately invisible (GTA SA mobile style):
+        // drag anywhere outside the buttons and the movement stick.
+        if ((currentContext == CONTEXT_ON_FOOT || currentContext == CONTEXT_VEHICLE)
+                && rightStick.pointerId == -1 && rightStick.grabZone.contains(x, y)) {
             rightStick.pointerId = pointerId;
             if (rightStick.isLookPad) {
                 beginLookPad(rightStick, x, y);
@@ -1188,6 +1203,10 @@ public class TouchControlsView extends View {
             leftStick.pointerId = -1;
             leftStick.knob.set(leftStick.center.x, leftStick.center.y);
             nativeSetStick(STICK_LEFT, 0f, 0f);
+            if (crouchActive) {
+                crouchActive = false;
+                nativeSetButton(BTN_L3, false);
+            }
         }
         if (rightStick.pointerId == pointerId) {
             rightStick.pointerId = -1;
@@ -1213,6 +1232,12 @@ public class TouchControlsView extends View {
             leftStick.knob.set(leftStick.center.x, leftStick.center.y);
             nativeSetStick(STICK_LEFT, 0f, 0f);
         }
+        if (crouchActive) {
+            crouchActive = false;
+            nativeSetButton(BTN_L3, false);
+        }
+        gestureHandler.removeCallbacks(releaseJump);
+        nativeSetButton(BTN_SQUARE, false);
         if (rightStick.pointerId != -1) {
             rightStick.pointerId = -1;
             rightStick.knob.set(rightStick.center.x, rightStick.center.y);
@@ -1266,5 +1291,13 @@ public class TouchControlsView extends View {
 
         s.knob.set(origin.x + dx, origin.y + dy);
         nativeSetStick(s.id, dx / max, dy / max);
+
+        if (s.id == STICK_LEFT) {
+            stickLastMoveMs = SystemClock.uptimeMillis();
+            if (crouchActive) {
+                crouchActive = false;
+                nativeSetButton(BTN_L3, false);
+            }
+        }
     }
 }
