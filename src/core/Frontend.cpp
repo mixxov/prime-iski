@@ -18,6 +18,7 @@
 #include "Streaming.h"
 #include "TxdStore.h"
 #include "General.h"
+#include "br_texture.h"
 #include "GenericGameStorage.h"
 #include "Script.h"
 #include "Camera.h"
@@ -3042,6 +3043,10 @@ CMenuManager::LoadAllTextures()
 		m_aFrontEndSprites[i].SetTexture(FrontendFilenames[i][0], FrontendFilenames[i][1]);
 		m_aFrontEndSprites[i].SetAddressing(rwTEXTUREADDRESSBORDER);
 	}
+
+	// BR logo instead of the VC logo when the BR archives are available.
+	if (RwTexture *brLogo = br::LoadBtxAsTexture("logobrblack"))
+		m_aFrontEndSprites[MENUSPRITE_VCLOGO].m_pTexture = brLogo;
 
 	CTxdStore::PopCurrentTxd();
 	CStreaming::IHaveUsedStreamingMemory();
