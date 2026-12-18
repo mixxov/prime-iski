@@ -5,6 +5,7 @@
 #include "Clock.h"
 #include "Darkel.h"
 #include "Hud.h"
+#include "BRHud.h"
 #include "Messages.h"
 #include "Frontend.h"
 #include "Font.h"
@@ -420,7 +421,7 @@ void CHud::Draw()
 			m_LastDisplayScore = CWorld::Players[CWorld::PlayerInFocus].m_nVisibleMoney;
 		}
 		if (m_DisplayScoreState != FADED_OUT) {
-			sprintf(sTemp, "$%08d", CWorld::Players[CWorld::PlayerInFocus].m_nVisibleMoney);
+			sprintf(sTemp, "%08d", CWorld::Players[CWorld::PlayerInFocus].m_nVisibleMoney);
 			AsciiToUnicode(sTemp, sPrint);
 
 			CFont::SetPropOff();
@@ -664,6 +665,9 @@ void CHud::Draw()
 				}
 			}
 		}
+
+		// Black Russia HUD artwork on top of the classic counters.
+		brhud::DrawOverlay(playerPed, FrontEndMenuManager.m_PrefsShowHud != 0);
 
 		static int32 nMediaLevelCounter = 0;
 		if (CStats::ShowChaseStatOnScreen != 0) {

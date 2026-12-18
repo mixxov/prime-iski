@@ -302,7 +302,9 @@ public class TouchControlsView extends View {
         icPunch = brIcon("hud2_punch", R.drawable.ic_shoot);
         icEnterVehicle = brIcon("hud2_WidgetGetIn", R.drawable.ic_enter_vehicle);
         icExitVehicle = brIcon("hud2_WidgetGetIn", R.drawable.ic_exit_vehicle);
-        icPhone = brIcon("hud_Cellphone", R.drawable.ic_phone);
+        // hud_Cellphone in the mobile atlas is a blank white widget plate,
+        // not a usable button glyph -- keep the original phone art here.
+        icPhone = loadIcon(viewContext, R.drawable.ic_phone);
         icAim = brIcon("hud2_lockon", R.drawable.ic_aim);
         icCamera = brIcon("hud2_cam_toggle", R.drawable.ic_camera);
         icAccelerate = brIcon("hud2_accelerate", R.drawable.ic_accelerate);
