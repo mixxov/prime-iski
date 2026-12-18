@@ -273,7 +273,7 @@ public class TouchControlsView extends View {
     // missing falls back to the old PNG so the controls never go blank.
     private Bitmap icRun, icJump, icShoot, icEnterVehicle, icExitVehicle,
             icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn,
-            icNitro, icPunch, icCrouch, icPassenger, icMic, brStickBg, brStickKnob;
+            icNitro, icPunch, icCrouch, icPassenger, icMic, icMenu, brStickBg, brStickKnob;
     private boolean iconsLoaded;
     private int iconProbeTick;
     private Context viewContext;
@@ -340,6 +340,7 @@ public class TouchControlsView extends View {
         icCrouch = brIcon("hud_crouch", R.drawable.ic_run);
         icPassenger = brIcon("hud2_car", R.drawable.ic_enter_vehicle);
         icMic = brIcon("hud2_micro_active", R.drawable.ic_phone);
+        icMenu = brIcon("btn_menu", R.drawable.ic_phone);
         brStickBg = brBitmap("hud2_move_bg");
         brStickKnob = brBitmap("hud2_move_stick");
         layoutControls();
@@ -597,9 +598,10 @@ public class TouchControlsView extends View {
         b(BTN_SELECT).icon = icCamera;
 
         // Pause / menu, top-right corner.
-        placeRect(BTN_START, areaRight - margin - baseRadius * 0.7f, areaTop + margin,
-                areaRight - margin, areaTop + margin + baseRadius * 0.35f);
+        float menuR = baseRadius * 0.2f;
+        placeCircle(BTN_START, areaRight - margin - menuR, areaTop + margin + menuR, menuR);
         b(BTN_START).label = "≡";
+        b(BTN_START).icon = icMenu;
     }
 
     private void layoutVehicle(float margin, float baseRadius) {
@@ -670,8 +672,10 @@ public class TouchControlsView extends View {
         // Start (pause) -- was never placed in this context at all, so there
         // was simply no way to pause while driving. Same top-right spot as
         // on foot.
-        placeRect(BTN_START, areaRight - margin - baseRadius * 0.7f, areaTop + margin, areaRight - margin, areaTop + margin + baseRadius * 0.35f);
+        float menuR = baseRadius * 0.2f;
+        placeCircle(BTN_START, areaRight - margin - menuR, areaTop + margin + menuR, menuR);
         b(BTN_START).label = "≡";
+        b(BTN_START).icon = icMenu;
     }
 
     private void placeCircle(int id, float cx, float cy, float radius) {
@@ -790,7 +794,7 @@ public class TouchControlsView extends View {
                 // the icon buttons' visual weight; drawIconButton()'s own
                 // pressed-state circle uses 90, so 130/190 keeps the same
                 // roughly 1.4x jump on press.
-                fillPaint.setAlpha(btn.pressed ? 190 : 130);
+                fillPaint.setAlpha(btn.roundedRect ? 45 : (btn.pressed ? 190 : 110));
                 if (btn.roundedRect) {
                     canvas.drawRoundRect(btn.hitRect, 14f, 14f, fillPaint);
                     canvas.drawRoundRect(btn.hitRect, 14f, 14f, strokePaint);
