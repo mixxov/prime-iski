@@ -63,6 +63,11 @@ void DrawOverlay(CPlayerPed *player, bool visible)
 	if (!visible || !player)
 		return;
 
+	// BR btx artwork is RGBA; the HUD font path leaves alpha blending off.
+	RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
+	RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
+	RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
+
 	const CRGBA white(255, 255, 255, 255);
 	const float barW = SCREEN_SCALE_X(38.0f);
 	const float barH = SCREEN_SCALE_Y(104.0f);

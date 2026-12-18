@@ -1090,6 +1090,9 @@ void CHud::Draw()
 				if (!brDisc && (++discRetry % 30) == 0)
 					brDisc = br::LoadBtxAsTexture("hud2_radar_disc");
 				if (brDisc) {
+					RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
+					RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
+					RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
 					// BR radar disc replaces the vanilla HUD.TXD sprite (which
 					// is blank with the BR cache) and hides the missing tiles.
 					CSprite2d::DrawRect(rect, CRGBA(12, 14, 18, 210));
