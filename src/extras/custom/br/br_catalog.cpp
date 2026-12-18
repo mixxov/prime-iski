@@ -72,8 +72,9 @@ int Catalog::Init(const char *root)
 	AddDir(m_archives, base + "/mesh", false);
 	AddDir(m_archives, base + "/textures", false);
 	AddDir(m_archives, base + "/audio", true);
-	if (m_archives.empty())
-		AddDir(m_archives, base, true); // fallback: scan everything
+	// Include root archives (common.zip, gui.bpc) even with mesh present.
+	// Only recurse here when none of the standard folders yielded archives.
+	AddDir(m_archives, base, m_archives.empty());
 
 	return (int)m_archives.size();
 }

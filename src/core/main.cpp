@@ -1734,11 +1734,11 @@ FrontendIdle(void)
 	DoRWStuffEndOfFrame();
 }
 
-void
+bool
 InitialiseGame(void)
 {
 	LoadingScreen(nil, nil, "loadsc0");
-	CGame::Initialise("DATA\\GTA_VC.DAT");
+	return CGame::Initialise("DATA\\GTA_VC.DAT");
 }
 
 RsEventStatus

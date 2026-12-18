@@ -120,6 +120,8 @@ CSimpleModelInfo*
 CModelInfo::AddSimpleModel(int id)
 {
 	CSimpleModelInfo *modelinfo;
+	if(id < 0 || id >= MODELINFOSIZE || ms_simpleModelStore.allocPtr >= SIMPLEMODELSIZE)
+		return nil;
 	modelinfo = CModelInfo::ms_simpleModelStore.Alloc();
 	CModelInfo::ms_modelInfoPtrs[id] = modelinfo;
 	modelinfo->Init();
@@ -130,6 +132,8 @@ CTimeModelInfo*
 CModelInfo::AddTimeModel(int id)
 {
 	CTimeModelInfo *modelinfo;
+	if(id < 0 || id >= MODELINFOSIZE || ms_timeModelStore.allocPtr >= TIMEMODELSIZE)
+		return nil;
 	modelinfo = CModelInfo::ms_timeModelStore.Alloc();
 	CModelInfo::ms_modelInfoPtrs[id] = modelinfo;
 	modelinfo->Init();
@@ -140,6 +144,8 @@ CWeaponModelInfo*
 CModelInfo::AddWeaponModel(int id)
 {
 	CWeaponModelInfo *modelinfo;
+	if(id < 0 || id >= MODELINFOSIZE || ms_weaponModelStore.allocPtr >= WEAPONMODELSIZE)
+		return nil;
 	modelinfo = CModelInfo::ms_weaponModelStore.Alloc();
 	CModelInfo::ms_modelInfoPtrs[id] = modelinfo;
 	modelinfo->Init();
@@ -159,6 +165,8 @@ CModelInfo::AddClumpModel(int id)
 CPedModelInfo*
 CModelInfo::AddPedModel(int id)
 {
+	if(id < 0 || id >= MODELINFOSIZE || ms_pedModelStore.allocPtr >= PEDMODELSIZE)
+		return nil;
 	CPedModelInfo *modelinfo;
 	modelinfo = CModelInfo::ms_pedModelStore.Alloc();
 	CModelInfo::ms_modelInfoPtrs[id] = modelinfo;
@@ -170,6 +178,8 @@ CVehicleModelInfo*
 CModelInfo::AddVehicleModel(int id)
 {
 	CVehicleModelInfo *modelinfo;
+	if(id < 0 || id >= MODELINFOSIZE || ms_vehicleModelStore.allocPtr >= VEHICLEMODELSIZE)
+		return nil;
 	modelinfo = CModelInfo::ms_vehicleModelStore.Alloc();
 	CModelInfo::ms_modelInfoPtrs[id] = modelinfo;
 	modelinfo->m_clump = nil;

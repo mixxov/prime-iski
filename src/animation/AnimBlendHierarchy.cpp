@@ -36,10 +36,8 @@ CAnimBlendHierarchy::CalcTotalTime(void)
 	totalLength = 0.0f;
 
 	for(i = 0; i < numSequences; i++){
-#ifdef FIX_BUGS
 		if(sequences[i].numFrames == 0)
 			continue;
-#endif
 
 		totalLength = Max(totalLength, sequences[i].GetKeyFrame(sequences[i].numFrames-1)->deltaTime);
 		for(j = sequences[i].numFrames-1; j >= 1; j--){

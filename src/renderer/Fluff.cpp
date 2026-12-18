@@ -1045,7 +1045,12 @@ CEscalators::AddOne(CVector pos0, CVector pos1, CVector pos2, CVector pos3, bool
 void
 CEscalators::Init(void) {
 	Shutdown();
-	NumEscalators = 0;
+	// These placements only exist on maps with an Esc_step collision model.
+	if (MI_ESCALATORSTEP < 0 || MI_ESCALATORSTEP >= MODELINFOSIZE)
+		return;
+	CBaseModelInfo *step = CModelInfo::GetModelInfo(MI_ESCALATORSTEP);
+	if (!step || !step->IsBuilding() || !step->GetColModel())
+		return;
 
 	AddOne(CVector(-9.82999f, -938.04498f, 9.4219f), CVector(-8.573f, -938.04498f, 9.4219f),
 		CVector(-0.747f, -938.045f, 15.065f), CVector(0.88f, -938.045f, 15.065f), TRUE);
@@ -1123,14 +1128,14 @@ CEscalators::Update(void) {
 	if (CReplay::IsPlayingBack())
 		return;
 
-	for (int i = 0; i < NUM_ESCALATORS; i++) {
+	for (int i = 0; i < NumEscalators; i++) {
 		aEscalators[i].Update();
 	}
 }
 
 void
 CEscalators::Shutdown(void) {
-	for (int i = 0; i < NUM_ESCALATORS; i++) {
+	for (int i = 0; i < NumEscalators; i++) {
 		aEscalators[i].SwitchOff();
 	}
 	NumEscalators = 0;

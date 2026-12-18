@@ -2,8 +2,11 @@
 #include "br_bridge.h"
 
 #include "common.h"
+#include "RwHelper.h"
 #include "br_catalog.h"
 #include "br_mod.h"
+#include "Vehicle.h"
+#include "VisibilityPlugins.h"
 
 #if defined ANDROID
 #include <android/log.h>
@@ -52,9 +55,102 @@ RpClump *br::LoadModAsClump(const char *name)
 	return clump;
 }
 
+RpClump *br::LoadPedClump(const char *name)
+{
+	RpClump *rig = LoadModAsClump(name);
+	if(!rig) return nil;
+	RpHAnimHierarchy *hier = GetAnimHierarchyFromClump(rig);
+	RpAtomic *atomic = GetFirstAtomic(rig);
+	RpGeometry *geometry = atomic ? RpAtomicGetGeometry(atomic) : nil;
+	RpSkin *skin = geometry ? RpSkinGeometryGetSkin(geometry) : nil;
+	if(!skin || !hier || !hier->interpolator || hier->numNodes <= 0 || hier->numNodes > 64 ||
+	   RpSkinGetNumBones(skin) != (uint32)hier->numNodes){
+		BRLOG("%s: incompatible skin/hierarchy", name);
+		RpClumpDestroy(rig);
+		return nil;
+	}
+	// BR skin textures use the opposite V origin. Do this once before cloning.
+	if(RpGeometryGetNumTexCoordSets(geometry)){
+		RwTexCoords *uv = RpGeometryGetVertexTexCoords(geometry, rwTEXTURECOORDINATEINDEX0);
+		for(int v = 0; v < RpGeometryGetNumVertices(geometry); ++v)
+			uv[v].v = 1.0f - uv[v].v;
+	}
+	return rig;
+}
+
+static void EnsureWheelFrames(RpClump *clump, const char *name);
+
+RpClump *br::LoadVehicleClump(const char *name)
+{
+	// BR vehicle meshes use the same V-origin inversion as every other .mod in
+	// the cache (see LoadBrWorld's per-model V-flip). Apply it once here.
+	RpClump *clump = LoadModAsClump(name);
+	if(!clump) return nil;
+	RpAtomic *atomic = GetFirstAtomic(clump);
+	RpGeometry *geometry = atomic ? RpAtomicGetGeometry(atomic) : nil;
+	if(geometry && RpGeometryGetNumTexCoordSets(geometry)){
+		RwTexCoords *uv = RpGeometryGetVertexTexCoords(geometry, rwTEXTURECOORDINATEINDEX0);
+		for(int v = 0; v < RpGeometryGetNumVertices(geometry); ++v)
+			uv[v].v = 1.0f - uv[v].v;
+	}
+	// BR vehicle meshes don't carry the wheel dummy frames that CAutomobile needs
+	// (GetWheelPosn -> GetFrameFromId(CAR_WHEEL_*) -> nil -> RwFrameGetMatrix(nil) ->
+	// SIGSEGV at 0x60). Synthesize LF/LB/RF/RB wheel frames at the bbox corners so
+	// the suspension code finds real frames.
+	EnsureWheelFrames(clump, name);
+	return clump;
+}
+
+// Attach the four wheel dummy frames (with the hierarchy ids SetupModelNodes /
+// GetWheelPosn look up) at the corners of the mesh bounding box. Only adds the
+// frames that are actually missing, so a model that does ship its own dummies
+// keeps them.
+static void EnsureWheelFrames(RpClump *clump, const char *name)
+{
+	if(!clump) return;
+	RwFrame *root = RpClumpGetFrame(clump);
+	RpAtomic *atomic = GetFirstAtomic(clump);
+	RpGeometry *geometry = atomic ? RpAtomicGetGeometry(atomic) : nil;
+	if(!root || !geometry || !geometry->numMorphTargets) return;
+	RwV3d *verts = RpMorphTargetGetVertices(RpGeometryGetMorphTarget(geometry, 0));
+	if(!verts) return;
+	const int nv = RpGeometryGetNumVertices(geometry);
+	float lo[3] = { 1e9f, 1e9f, 1e9f }, hi[3] = { -1e9f, -1e9f, -1e9f };
+	for(int i = 0; i < nv; i++)
+		for(int a = 0; a < 3; a++){
+			float c = a == 0 ? verts[i].x : a == 1 ? verts[i].y : verts[i].z;
+			if(c < lo[a]) lo[a] = c;
+			if(c > hi[a]) hi[a] = c;
+		}
+	const float inset = 0.25f;	// keep wheels off the very corners
+	const float xl = lo[0] + inset, xr = hi[0] - inset;
+	const float yf = hi[1] - inset, yb = lo[1] + inset;
+	const float zg = lo[2];		// wheels sit at the bottom of the mesh
+	struct { int32 id; float x, y, z; } wheels[] = {
+		{ CAR_WHEEL_LF, xl, yf, zg },
+		{ CAR_WHEEL_LB, xl, yb, zg },
+		{ CAR_WHEEL_RF, xr, yf, zg },
+		{ CAR_WHEEL_RB, xr, yb, zg },
+	};
+	for(int i = 0; i < 4; i++){
+		if(CClumpModelInfo::GetFrameFromId(clump, wheels[i].id))
+			continue;	// already present
+		RwFrame *f = RwFrameCreate();
+		if(!f) continue;
+		RwFrameSetIdentity(f);
+		RwV3d p = { wheels[i].x, wheels[i].y, wheels[i].z };
+		RwFrameTranslate(f, &p, rwCOMBINEREPLACE);
+		RwFrameAddChild(root, f);
+		CVisibilityPlugins::SetFrameHierarchyId(f, wheels[i].id);
+		BRLOG("%s: synthesized wheel frame id=%d", name, (int)wheels[i].id);
+	}
+}
+
 void br::DebugLoadFirstModel()
 {
 	// arrow.mod is the smallest well-formed model; use it as the canary.
 	RpClump *c = LoadModAsClump("arrow.mod");
 	BRLOG("DebugLoadFirstModel: %s", c ? "OK" : "FAILED");
+	if (c)
+		RpClumpDestroy(c);
 }

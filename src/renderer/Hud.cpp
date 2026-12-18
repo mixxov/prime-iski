@@ -1962,23 +1962,16 @@ void CHud::Shutdown()
 		Sprites[i].Delete();
 	}
 
-	RwTextureDestroy(gpSniperSightTex);
-	gpSniperSightTex = nil;
-
-	RwTextureDestroy(gpRocketSightTex);
-	gpRocketSightTex = nil;
-
-	RwTextureDestroy(gpLaserSightTex);
-	gpLaserSightTex = nil;
-
-	RwTextureDestroy(gpLaserDotTex);
-	gpLaserDotTex = nil;
-
-	RwTextureDestroy(gpViewFinderTex);
-	gpViewFinderTex = nil;
+	// An installation without HUD.TXD may have only a subset of the textures.
+	RwTexture **optional[] = { &gpSniperSightTex, &gpRocketSightTex, &gpLaserSightTex,
+	                           &gpLaserDotTex, &gpViewFinderTex };
+	for (auto slot : optional) {
+		if (*slot) RwTextureDestroy(*slot);
+		*slot = nil;
+	}
 
 	int HudTXD = CTxdStore::FindTxdSlot("hud");
-	CTxdStore::RemoveTxdSlot(HudTXD);
+	if (HudTXD >= 0) CTxdStore::RemoveTxdSlot(HudTXD);
 }
 
 float CHud::DrawFadeState(DRAW_FADE_STATE fadingElement, int forceFadingIn)

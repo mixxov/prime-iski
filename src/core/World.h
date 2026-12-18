@@ -12,14 +12,24 @@
 #define SECTOR_SIZE_X (50.0f)
 #define SECTOR_SIZE_Y (50.0f)
 
+#ifdef ANDROID
+#define NUMSECTORS_X (160)
+#define NUMSECTORS_Y (160)
+#else
 #define NUMSECTORS_X (80)
 #define NUMSECTORS_Y (80)
+#endif
 
 #define WORLD_SIZE_X (NUMSECTORS_X * SECTOR_SIZE_X)
 #define WORLD_SIZE_Y (NUMSECTORS_Y * SECTOR_SIZE_Y)
 
+#ifdef ANDROID
+#define WORLD_MIN_X (-4000.0f)
+#define WORLD_MIN_Y (-4000.0f)
+#else
 #define WORLD_MIN_X (-2400.0f)
 #define WORLD_MIN_Y (-2000.0f)
+#endif
 
 #define WORLD_MAX_X (WORLD_MIN_X + WORLD_SIZE_X)
 #define WORLD_MAX_Y (WORLD_MIN_Y + WORLD_SIZE_Y)
@@ -74,7 +84,7 @@ public:
 	static void Remove(CEntity *entity);
 	static void Add(CEntity *entity);
 
-	static CSector *GetSector(int x, int y) { if (x > NUMSECTORS_X - 1 || y > NUMSECTORS_Y - 1) return &ms_aSectors[0][0]; return &ms_aSectors[y][x]; }
+	static CSector *GetSector(int x, int y) { if (x < 0 || y < 0 || x >= NUMSECTORS_X || y >= NUMSECTORS_Y) return &ms_aSectors[0][0]; return &ms_aSectors[y][x]; }
 	static CPtrList &GetBigBuildingList(eLevelName i) { return ms_bigBuildingsList[i]; }
 	static CPtrList &GetMovingEntityList(void) { return ms_listMovingEntityPtrs; }
 	static uint16 GetCurrentScanCode(void) { return ms_nCurrentScanCode; }

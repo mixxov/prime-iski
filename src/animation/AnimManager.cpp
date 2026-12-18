@@ -11,6 +11,15 @@
 #include "AnimBlendAssocGroup.h"
 #include "AnimManager.h"
 #include "Streaming.h"
+#include "br_anp3.h"
+#ifdef ANDROID
+#include "Bones.h"
+#include "br_catalog.h"
+#include "br_bridge.h"
+#define ANPLOG(...) __android_log_print(ANDROID_LOG_INFO, "BRANIM", __VA_ARGS__)
+#else
+#define ANPLOG(...) debug(__VA_ARGS__)
+#endif
 
 CAnimBlock CAnimManager::ms_aAnimBlocks[NUMANIMBLOCKS];
 CAnimBlendHierarchy CAnimManager::ms_aAnimations[NUMANIMATIONS];
@@ -972,6 +981,7 @@ CAnimManager::Initialise(void)
 {
 	ms_numAnimations = 0;
 	ms_numAnimBlocks = 0;
+	memset(ms_aAnimBlocks, 0, sizeof(ms_aAnimBlocks));
 	ms_animCache.Init(25);
 }
 
@@ -989,6 +999,7 @@ CAnimManager::Shutdown(void)
 	ms_animCache.Shutdown();
 
 	delete[] ms_aAnimAssocGroups;
+	ms_aAnimAssocGroups = nil;
 }
 
 void
@@ -1108,6 +1119,8 @@ CAnimManager::RemoveAnimBlock(int32 block)
 CAnimBlendHierarchy*
 CAnimManager::GetAnimation(const char *name, CAnimBlock *animBlock)
 {
+	if(!animBlock || !name)
+		return nil;
 	int i;
 	CAnimBlendHierarchy *hier = &ms_aAnimations[animBlock->firstIndex];
 
@@ -1140,7 +1153,14 @@ CAnimManager::GetAnimAssociation(AssocGroupId groupId, AnimationId animId)
 CAnimBlendAssociation*
 CAnimManager::GetAnimAssociation(AssocGroupId groupId, const char *name)
 {
-	return ms_aAnimAssocGroups[groupId].GetAnimation(name);
+	CAnimBlendAssocGroup &group = ms_aAnimAssocGroups[groupId];
+	// A substitute clip may be shared by several different named slots.
+	if(group.animBlock && group.animBlock->isANP3){
+		const AnimAssocDefinition &def = ms_aAnimAssocDefinitions[groupId];
+		for(int i = 0; i < group.numAssociations; ++i)
+			if(!strcasecmp(def.animNames[i], name)) return &group.assocList[i];
+	}
+	return group.GetAnimation(name);
 }
 
 CAnimBlendAssociation*
@@ -1230,39 +1250,241 @@ CAnimManager::BlendAnimation(RpClump *clump, AssocGroupId groupId, AnimationId a
 	return found;
 }
 
-void
+bool
+CAnimManager::LoadAnimFileANP3(const uint8_t *data, size_t size)
+{
+	br::Anp3File file;
+	if(!br::ParseAnp3(data, size, NUMANIMATIONS, file) || strlen(file.block) >= MAX_ANIMBLOCK_NAME)
+		return false;
+	CAnimBlock *block = GetAnimationBlock(file.block);
+	if((!block && ms_numAnimBlocks >= NUMANIMBLOCKS) || (block && block->isLoaded))
+		return false;
+	const int count = (int)file.animations.size();
+	const bool reuse = block && block->numAnims != 0;
+	const int first = reuse ? block->firstIndex : ms_numAnimations;
+	if((reuse && block->numAnims != count) || first < 0 || first > NUMANIMATIONS - count)
+		return false;
+
+	// These slots are not visible to lookups until the entire block is ready.
+	int built = 0;
+	for(const auto &anim : file.animations){
+		CAnimBlendHierarchy &hier = ms_aAnimations[first + built++];
+		snprintf(hier.name, sizeof(hier.name), "%s", anim.name);
+		hier.compressed = hier.keepCompressed = false;
+		hier.numSequences = (int16)anim.sequences.size();
+		hier.sequences = new CAnimBlendSequence[hier.numSequences];
+		for(int j = 0; j < hier.numSequences; ++j){
+			const auto &track = anim.sequences[j];
+			CAnimBlendSequence &seq = hier.sequences[j];
+			snprintf(seq.name, sizeof(seq.name), "%s", track.name);
+			seq.SetBoneTag(track.boneId);
+			if(!track.frameCount) continue;
+			seq.SetNumFrames((int)track.frameCount, track.translated, false);
+			if(!seq.keyFrames){
+				while(built) ms_aAnimations[first + --built].Shutdown();
+				return false;
+			}
+			const uint8_t *p = track.frames;
+			for(int k = 0; k < seq.numFrames; ++k, p += track.Stride()){
+				KeyFrame *key = seq.GetKeyFrame(k);
+				key->rotation.x = br::Anp3I16(p) / 4096.0f;
+				key->rotation.y = br::Anp3I16(p+2) / 4096.0f;
+				key->rotation.z = br::Anp3I16(p+4) / 4096.0f;
+				key->rotation.w = br::Anp3I16(p+6) / 4096.0f;
+				key->deltaTime = br::Anp3I16(p+8) / 60.0f; // absolute until CalcTotalTime
+				if(track.translated){
+					CVector &v = static_cast<KeyFrameTrans*>(key)->translation;
+					v.x = br::Anp3I16(p+10) / 1024.0f;
+					v.y = br::Anp3I16(p+12) / 1024.0f;
+					v.z = br::Anp3I16(p+14) / 1024.0f;
+				}
+			}
+		}
+		hier.RemoveQuaternionFlips();
+		hier.CalcTotalTime();
+	}
+	if(!block) block = GetAnimationBlock(RegisterAnimBlock(file.block));
+	block->firstIndex = first;
+	block->numAnims = count;
+	block->isANP3 = true;
+	block->isLoaded = true;
+	ms_numAnimations = Max(ms_numAnimations, first + count);
+	if(strcasecmp(block->name, "ped")){
+		ANPLOG("block=%s animations=%d consumed=%zu remaining=%zu", block->name, count, file.consumed, size - file.consumed);
+		return true;
+	}
+	ANPLOG("size=%zu", size);
+	ANPLOG("magic=ANP3");
+	ANPLOG("block=%s", block->name);
+	ANPLOG("animations=%d", count);
+	ANPLOG("sequences=%zu", file.rotationSequences + file.translationSequences);
+	ANPLOG("rotationSequences=%zu", file.rotationSequences);
+	ANPLOG("translationSequences=%zu", file.translationSequences);
+	ANPLOG("keyframes=%zu", file.keyframes);
+	ANPLOG("consumed=%zu", file.consumed);
+	ANPLOG("remaining=%zu", size - file.consumed);
+	return true;
+}
+
+#ifdef ANDROID
+static bool LoadCatalogAnimation(const char *name)
+{
+	for(const char *prefix : { "anim/", "" }){
+		char path[64];
+		snprintf(path, sizeof(path), "%s%s.ani", prefix, name);
+		std::vector<uint8_t> raw;
+		if(!br::GetCatalog().Read(path, raw)) continue;
+		ANPLOG("opened %s", path);
+		if(raw.size() >= 36 && !strncasecmp((const char*)raw.data()+4, name, 24) &&
+		   CAnimManager::LoadAnimFileANP3(raw.data(), raw.size()))
+			return true;
+		ANPLOG("rejected %s", path);
+	}
+	return false;
+}
+#endif
+
+bool
 CAnimManager::LoadAnimFiles(void)
 {
-	LoadAnimFile("ANIM\\PED.IFP");
+	bool loaded = false;
+#ifdef ANDROID
+	loaded = LoadCatalogAnimation("ped");
+	if(loaded){
+		// CPed reads vehicle entry offsets immediately after this call. These
+		// blocks have no IMG sectors; keep them resident with the player rig.
+		for(const char *name : { "van", "bikes", "bikev", "bikeh", "biked", "coach" })
+			if(!LoadCatalogAnimation(name)) ANPLOG("missing block=%s", name);
+	}
+#endif
+	if(!loaded) LoadAnimFile("ANIM\\PED.IFP");
 	ms_aAnimAssocGroups = new CAnimBlendAssocGroup[NUM_ANIM_ASSOC_GROUPS];
 	CreateAnimAssocGroups();
+	if(!ms_aAnimAssocGroups[ASSOCGRP_STD].assocList || !ms_aAnimAssocGroups[ASSOCGRP_PLAYER].assocList){
+		ANPLOG("required ped associations unavailable");
+		return false;
+	}
+	return true;
 }
+
+#ifdef ANDROID
+RpClump *br::LoadAnimationRig(const char *name)
+{
+	RpClump *rig = br::LoadPedClump(name);
+	if(!rig) return nil;
+	RpHAnimHierarchy *hier = GetAnimHierarchyFromClump(rig);
+	RpHAnimAnimation *anim = HAnimAnimationCreateForHierarchy(hier);
+	if(!anim){
+		RpClumpDestroy(rig);
+		return nil;
+	}
+	if(!hier->interpolator->setCurrentAnim(anim)){
+		RpHAnimAnimationDestroy(anim);
+		RpClumpDestroy(rig);
+		return nil;
+	}
+	RpClumpForAllAtomics(rig, [](RpAtomic *part, void *data) -> RpAtomic * {
+		if(RpSkinGeometryGetSkin(RpAtomicGetGeometry(part)))
+			RpSkinAtomicSetHAnimHierarchy(part, (RpHAnimHierarchy*)data);
+		return part;
+	}, hier);
+	RpAnimBlendClumpInit(rig);
+	ANPLOG("rig=%s bones=%d", name, hier->numNodes);
+	return rig;
+}
+
+void br::DestroyAnimationRig(RpClump *rig)
+{
+	if(gpAnimBlendClump == *RPANIMBLENDCLUMPDATA(rig)) gpAnimBlendClump = nil;
+	RpClumpForAllAtomics(rig, AtomicRemoveAnimFromSkinCB, nil);
+	RpClumpDestroy(rig);
+}
+
+#ifdef DEBUG
+static void ProbeAnp3Walk(RpClump *rig)
+{
+	AnimBlendFrameData *root = RpAnimBlendClumpFindBone(rig, BONE_root);
+	AnimBlendFrameData *leg = RpAnimBlendClumpFindBone(rig, BONE_l_thigh);
+	if(!root || !leg){
+		ANPLOG("walk probe: missing root or thigh");
+		return;
+	}
+	CAnimBlendClumpData *previous = gpAnimBlendClump;
+	CAnimBlendAssociation *walk = CAnimManager::AddAnimation(rig, ASSOCGRP_STD, ANIM_STD_WALK);
+	int bound = 0;
+	for(int n = 0; n < walk->numNodes; ++n)
+		if(walk->nodes[n].sequence) ++bound;
+	RpAnimBlendClumpUpdateAnimations(rig, 0.0f);
+	const float startY = root->hanimFrame->t.y;
+	const RtQuat startQ = leg->hanimFrame->q;
+	for(int step = 0; step < 15; ++step)
+		RpAnimBlendClumpUpdateAnimations(rig, 1.0f / 60.0f);
+	const RtQuat &q = leg->hanimFrame->q;
+	const float dot = startQ.real*q.real + startQ.imag.x*q.imag.x + startQ.imag.y*q.imag.y + startQ.imag.z*q.imag.z;
+	ANPLOG("clip=%s bound=%d/%d length=%.6f time=%.3f rootDeltaY=%.6f thighDot=%.6f",
+	       walk->hierarchy->name, bound, walk->numNodes, walk->hierarchy->totalLength,
+	       walk->currentTime, root->hanimFrame->t.y - startY, dot);
+	RpAnimBlendClumpRemoveAllAssociations(rig);
+	gpAnimBlendClump = previous;
+}
+#endif
+#endif
 
 void
 CAnimManager::CreateAnimAssocGroups(void)
 {
 	int i, j;
+	if(!ms_aAnimAssocGroups) return;
+	RpClump *rig = nil;
 
 	for(i = 0; i < NUM_ANIM_ASSOC_GROUPS; i++){
 		CAnimBlock *block = GetAnimationBlock(ms_aAnimAssocDefinitions[i].blockName);
 		if(block == nil || !block->isLoaded || ms_aAnimAssocGroups[i].assocList)
 			continue;
 
-		CBaseModelInfo *mi = CModelInfo::GetModelInfo(ms_aAnimAssocDefinitions[i].modelIndex);
-		RpClump *clump = (RpClump*)mi->CreateInstance();
-		RpAnimBlendClumpInit(clump);
-		CAnimBlendAssocGroup *group = &ms_aAnimAssocGroups[i];
 		const AnimAssocDefinition *def = &ms_aAnimAssocDefinitions[i];
+		RpClump *clump;
+#ifdef ANDROID
+		if(block->isANP3){
+			// MI_COP is not the reference skeleton in BR.
+			if(!rig) rig = br::LoadAnimationRig("player.mod");
+			if(!rig) return;
+			clump = rig;
+		}else
+#endif
+		{
+			CBaseModelInfo *mi = CModelInfo::GetModelInfo(def->modelIndex);
+			if(!mi || !mi->IsClump()) continue;
+			clump = (RpClump*)mi->CreateInstance();
+			if(!clump) continue;
+			RpAnimBlendClumpInit(clump);
+		}
+		CAnimBlendAssocGroup *group = &ms_aAnimAssocGroups[i];
 		group->groupId = i;
 		group->firstAnimId = def->animDescs[0].animId;
 		group->CreateAssociations(def->blockName, clump, def->animNames, def->numAnims);
-		for(j = 0; j < group->numAssociations; j++)
-			// GetAnimation(i) in III (but it's in LoadAnimFiles), GetAnimation(group->animDesc[j].animId) in VC
-			group->GetAnimation(def->animDescs[j].animId)->flags |= def->animDescs[j].flags;
+		for(j = 0; j < group->numAssociations; j++){
+			CAnimBlendAssociation *assoc = group->GetAnimation(def->animDescs[j].animId);
+			if(!assoc){
+				ANPLOG("invalid association ID %d in %s", def->animDescs[j].animId, def->name);
+				group->DestroyAssociations();
+				break;
+			}
+			assoc->flags |= def->animDescs[j].flags;
+		}
+		if(clump == rig) continue;
 		if(IsClumpSkinned(clump))
 			RpClumpForAllAtomics(clump, AtomicRemoveAnimFromSkinCB, nil);
 		RpClumpDestroy(clump);
 	}
+#ifdef ANDROID
+	if(rig){
+#ifdef DEBUG
+		if(ms_aAnimAssocGroups[ASSOCGRP_STD].assocList) ProbeAnp3Walk(rig);
+#endif
+		br::DestroyAnimationRig(rig);
+	}
+#endif
 }
 
 void
@@ -1270,7 +1492,10 @@ CAnimManager::LoadAnimFile(const char *filename)
 {
 	RwStream *stream;
 	stream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, filename);
-	assert(stream);
+	if(!stream){
+		ANPLOG("cannot open %s", filename);
+		return;
+	}
 	LoadAnimFile(stream, true);
 	RwStreamClose(stream, nil);
 }
@@ -1308,6 +1533,7 @@ CAnimManager::LoadAnimFile(RwStream *stream, bool compress, char (*uncompressedA
 	}
 
 	debug("Loading ANIMS %s\n", animBlock->name);
+	animBlock->isANP3 = false;
 	animBlock->isLoaded = true;
 
 	int animIndex = animBlock->firstIndex;

@@ -2,6 +2,7 @@
 
 #include "Script.h"
 #include "ScriptCommands.h"
+#include "TempColModels.h"
 
 #include "Boat.h"
 #include "CarCtrl.h"
@@ -1269,9 +1270,18 @@ int8 CRunningScript::ProcessCommands600To699(int32 command)
 	case COMMAND_CREATE_OBJECT_NO_OFFSET:
 	{
 		CollectParameters(&m_nIp, 4);
-		int mi = ScriptParams[0] >= 0 ? ScriptParams[0] : CTheScripts::UsedObjectArray[-ScriptParams[0]].index;
+		int mi = ScriptParams[0];
+		if (mi < 0 && mi > -MAX_NUM_USED_OBJECTS)
+			mi = CTheScripts::UsedObjectArray[-mi].index;
+		CBaseModelInfo *pModelInfo = mi >= 0 && mi < MODELINFOSIZE ? CModelInfo::GetModelInfo(mi) : nil;
+		if (!pModelInfo || !pModelInfo->IsSimple()) {
+			debug("Invalid script object model %d\n", mi);
+			return ProcessCommands0To99(COMMAND_TERMINATE_THIS_SCRIPT);
+		}
+		if (!pModelInfo->GetColModel())
+			pModelInfo->SetColModel(&CTempColModels::ms_colModelBBox);
 		CObject* pObj = new CObject(mi, false);
-;		pObj->ObjectCreatedBy = MISSION_OBJECT;
+		pObj->ObjectCreatedBy = MISSION_OBJECT;
 		CVector pos = *(CVector*)&ScriptParams[1];
 		if (pos.z <= MAP_Z_LOW_LIMIT)
 			pos.z = CWorld::FindGroundZForCoord(pos.x, pos.y);
@@ -1279,7 +1289,6 @@ int8 CRunningScript::ProcessCommands600To699(int32 command)
 		pObj->SetOrientation(0.0f, 0.0f, 0.0f);
 		pObj->GetMatrix().UpdateRW();
 		pObj->UpdateRwFrame();
-		CBaseModelInfo* pModelInfo = CModelInfo::GetModelInfo(mi);
 		if (pModelInfo->IsBuilding() && ((CSimpleModelInfo*)pModelInfo)->m_isBigBuilding)
 			pObj->SetupBigBuilding();
 		CTheScripts::ClearSpaceForMissionEntity(pos, pObj);

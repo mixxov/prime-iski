@@ -25,13 +25,13 @@ static inline uint32_t rd32(const uint8_t *p)
 std::string ZipNormalizeName(const char *name)
 {
 	std::string s(name ? name : "");
-	for (size_t i = 0; i < s.size(); i++)
+	for (size_t i = 0; i < s.size(); i++) {
+		if (s[i] == '\\')
+			s[i] = '/';
 		if (s[i] >= 'A' && s[i] <= 'Z')
 			s[i] = (char)(s[i] - 'A' + 'a');
-	// strip a trailing extension (".mod", ".btx", ...)
-	size_t dot = s.find_last_of('.');
-	if (dot != std::string::npos && dot > 0)
-		s.resize(dot);
+	}
+	// A mesh and its texture can have the same stem in separate archives.
 	return s;
 }
 
@@ -218,7 +218,7 @@ bool ZipArchive::Read(const ZipEntry &e, std::vector<uint8_t> &out)
 	if (e.compressedSize && !ReadRaw(dataOff, comp.data(), comp.size()))
 		return false;
 
-	if (e.method == 0) {
+	if (e.method == 0 && e.compressedSize == e.uncompressedSize) {
 		out.swap(comp);
 	} else if (e.method == 8) {
 		out.resize(e.uncompressedSize);
@@ -232,7 +232,7 @@ bool ZipArchive::Read(const ZipEntry &e, std::vector<uint8_t> &out)
 		zs.avail_out = (uInt)out.size();
 		int rc = inflate(&zs, Z_FINISH);
 		inflateEnd(&zs);
-		if (rc != Z_STREAM_END && rc != Z_OK)
+		if (rc != Z_STREAM_END || zs.total_out != e.uncompressedSize)
 			return false;
 	} else {
 		return false; // unsupported method

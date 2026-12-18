@@ -41,6 +41,98 @@
 #include "Hud.h"
 #include "debugmenu.h"
 
+#if defined(ANDROID) && defined(DEBUG)
+#include "AnimBlendClumpData.h"
+#include "br_bridge.h"
+#include "br_catalog.h"
+#include "RwHelper.h"
+#include "Lights.h"
+
+namespace {
+RpClump *previewRig;
+CVector2D previewMotion;
+float previewYaw;
+int previewClip;
+const AnimationId previewClips[] = { ANIM_STD_WALK, ANIM_STD_RUN, ANIM_STD_IDLE };
+
+void PlayPreviewClip()
+{
+	RpAnimBlendClumpRemoveAllAssociations(previewRig);
+	auto *assoc = CAnimManager::AddAnimation(previewRig, ASSOCGRP_STD, previewClips[previewClip]);
+	__android_log_print(ANDROID_LOG_INFO, "BRANIM", "preview=%s nodes=%d", assoc->hierarchy->name, assoc->numNodes);
+}
+}
+
+bool CAnimViewer::BeginAnp3Preview()
+{
+	CAnimManager::Initialise();
+	if(!br::GetCatalog().Find("player.mod") || !CAnimManager::LoadAnimFiles()) return false;
+	previewRig = br::LoadAnimationRig("male01.mod");
+	if(!previewRig) return false;
+	CAnimBlendClumpData *data = *RPANIMBLENDCLUMPDATA(previewRig);
+	// Association templates are indexed in player.mod order, not by bone ID.
+	auto *walk = CAnimManager::GetAnimAssociation(ASSOCGRP_STD, ANIM_STD_WALK);
+	if(!walk || data->numFrames != walk->numNodes) return false;
+	for(int i = 0; i < data->numFrames; ++i){
+		const auto *track = walk->nodes[i].sequence;
+		if(!track || track->boneTag != data->frames[i].nodeID) return false;
+	}
+	data->velocity2d = &previewMotion; // extract root motion for walking in place
+	previewYaw = 28.0f;
+	previewClip = 0;
+	PlayPreviewClip();
+	Scene.world->addClump(previewRig);
+	RwFrame *camera = RwCameraGetFrame(Scene.camera);
+	const RwV3d x = { 1, 0, 0 }, pos = { 0, 4.25f, -0.14f };
+	RwFrameRotate(camera, &x, 90.0f, rwCOMBINEREPLACE);
+	RwFrameTranslate(camera, &pos, rwCOMBINEPOSTCONCAT);
+	RwRGBAReal ambient = { 0.82f, 0.82f, 0.86f, 1.0f };
+	RwRGBAReal sun = { 0.45f, 0.42f, 0.36f, 1.0f };
+	SetAmbientColours(&ambient);
+	RpLightSetColor(pDirect, &sun);
+	return true;
+}
+
+bool CAnimViewer::DrawAnp3Preview(float dt)
+{
+	CTimer::Update();
+	CPad::UpdatePads();
+	CPad *pad = CPad::GetPad(0);
+	if(pad->GetTriangleJustDown() || pad->GetEscapeJustDown()) return false;
+	if(pad->GetCrossJustDown()){
+		previewClip = (previewClip + 1) % ARRAY_SIZE(previewClips);
+		PlayPreviewClip();
+	}
+	if(pad->NewState.DPadLeft) previewYaw -= 120.0f * dt;
+	if(pad->NewState.DPadRight) previewYaw += 120.0f * dt;
+	const RwV3d up = { 0, 0, 1 };
+	RwFrameRotate(RpClumpGetFrame(previewRig), &up, previewYaw, rwCOMBINEREPLACE);
+	RpAnimBlendClumpUpdateAnimations(previewRig, dt);
+	RpHAnimHierarchyUpdateMatrices(GetAnimHierarchyFromSkinClump(previewRig));
+	const RwV2d view = { 0.32f * SCREEN_WIDTH / SCREEN_HEIGHT, 0.32f };
+	RwCameraSetViewWindow(Scene.camera, &view);
+	RwRGBA bg = { 45, 58, 76, 255 };
+	RwCameraClear(Scene.camera, &bg, rwCAMERACLEARIMAGE | rwCAMERACLEARZ);
+	if(RsCameraBeginUpdate(Scene.camera)){
+		DefinedState();
+		RpClumpRender(previewRig);
+		RwCameraEndUpdate(Scene.camera);
+		RsCameraShowRaster(Scene.camera);
+	}
+	return true;
+}
+
+void CAnimViewer::EndAnp3Preview()
+{
+	if(previewRig){
+		if(previewRig->world) Scene.world->removeClump(previewRig);
+		br::DestroyAnimationRig(previewRig);
+		previewRig = nil;
+	}
+	CAnimManager::Shutdown();
+}
+#endif
+
 int CAnimViewer::animTxdSlot = 0;
 CEntity *CAnimViewer::pTarget = nil;
 

@@ -9,6 +9,7 @@
 
 CAnimBlendAssociation::CAnimBlendAssociation(void)
 {
+	hierarchy = nil;
 	groupId = -1;
 	nodes = nil;
 	blendAmount = 1.0f;

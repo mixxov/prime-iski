@@ -46,6 +46,8 @@ CAnimBlendAssocGroup::DestroyAssociations(void)
 CAnimBlendAssociation*
 CAnimBlendAssocGroup::GetAnimation(uint32 id)
 {
+	if(!assocList || id - firstAnimId >= (uint32)numAssociations)
+		return nil;
 	return &assocList[id - firstAnimId];
 }
 
@@ -54,7 +56,7 @@ CAnimBlendAssocGroup::GetAnimation(const char *name)
 {
 	int i;
 	for(i = 0; i < numAssociations; i++)
-		if(!CGeneral::faststricmp(assocList[i].hierarchy->name, name))
+		if(assocList[i].hierarchy && !CGeneral::faststricmp(assocList[i].hierarchy->name, name))
 			return &assocList[i];
 	debug("\n\nCan't find the fucking animation %s\n\n\n", name);
 	return nil;
@@ -166,6 +168,39 @@ CAnimBlendAssocGroup::CreateAssociations(const char *name)
 	numAssociations = animBlock->numAnims;
 }
 
+// Approximate replacements for missing VC clips, only for the BR ped block.
+// Each entry still gets its own association, flags and original animation ID.
+static const char *PedClipAlias(const char *name)
+{
+	static const struct { const char *requested, *available; } aliases[] = {
+		{"KO_shot_arml", "DAM_armL_frmFT"}, {"KO_shot_armR", "DAM_armR_frmFT"},
+		{"KO_shot_legl", "DAM_LegL_frmFT"}, {"KO_shot_legR", "DAM_LegR_frmFT"},
+		{"HIT_bodyblow", "DAM_stomach_frmFT"}, {"HIT_chest", "HitA_1"}, {"HIT_head", "HitA_3"},
+		{"FIGHTsh_F", "FightShF"}, {"FIGHTsh_back", "FightShB"},
+		{"FIGHTbodyblow", "FightA_1"}, {"FIGHThead", "FightA_2"},
+		{"FIGHTkick", "FightA_3"}, {"FIGHTknee", "FightA_3"},
+		{"FIGHTLhook", "FightA_2"}, {"FIGHTpunch", "FightA_1"},
+		{"FIGHTrndhse", "FightA_3"}, {"FIGHTlngkck", "FightA_3"},
+		{"FIGHTppunch", "FightA_M"}, {"FIGHTjab", "FightA_1"},
+		{"FIGHTelbowL", "FightA_2"}, {"FIGHTelbowR", "FightA_2"},
+		{"FIGHTbkickL", "FightA_3"}, {"FIGHTbkickR", "FightA_3"},
+		{"punchR", "FightA_1"}, {"KICK_floor", "FightA_G"},
+		{"WEAPON_throwu", "Shove_Partial"}, {"CAR_Qjack", "CAR_pullout_LHS"},
+		{"DUCK_down", "DUCK_cower"}, {"DUCK_low", "WEAPON_crouch"},
+		{"RBLOCK_Cshoot", "WEAPON_crouch"}, {"JOG_maleB", "JOG_femaleA"}
+	};
+	for(const auto &entry : aliases)
+		if(!strcasecmp(name, entry.requested)) return entry.available;
+	// Strafe groups use variants of walk_*, run_* and walkst_*.
+	if(!strncasecmp(name, "walk", 4) || !strncasecmp(name, "run_", 4)){
+		const char *direction = strrchr(name, '_');
+		if(direction && !strcasecmp(direction, "_back")) return "GunMove_BWD";
+		if(direction && !strcasecmp(direction, "_left")) return "GunMove_L";
+		if(direction && !strcasecmp(direction, "_right")) return "GunMove_R";
+	}
+	return nil;
+}
+
 // Create associations from hierarchies for a given clump
 void
 CAnimBlendAssocGroup::CreateAssociations(const char *blockName, RpClump *clump, const char **animNames, int numAssocs)
@@ -175,13 +210,46 @@ CAnimBlendAssocGroup::CreateAssociations(const char *blockName, RpClump *clump, 
 	DestroyAssociations();
 
 	animBlock = CAnimManager::GetAnimationBlock(blockName);
+	if(!animBlock || !clump) return;
+	const bool brPed = animBlock->isANP3 && !strcasecmp(blockName, "ped");
+	// In BR the rear doors have explicit side suffixes, in VC only the left does.
+	static const char *const vanClips[] = {
+		"van_open_back_lhs", "van_getin_back_lhs", "van_close_back_lhs", "van_getout_back_lhs",
+		"van_open_back_rhs", "van_getin_back_rhs", "van_close_back_rhs", "van_getout_back_rhs"
+	};
+	int mapped = 0, fallback = 0;
 	assocList = new CAnimBlendAssociation[numAssocs];
 
 	numAssociations = 0;
 	for(i = 0; i < numAssocs; i++){
-		assocList[i].Init(clump, CAnimManager::GetAnimation(animNames[i], animBlock));
+		CAnimBlendHierarchy *hier = CAnimManager::GetAnimation(animNames[i], animBlock);
+		if(!hier && animBlock->isANP3 && groupId == ASSOCGRP_VAN && i < (int)ARRAY_SIZE(vanClips)){
+			hier = CAnimManager::GetAnimation(vanClips[i], animBlock);
+			if(hier) ++mapped;
+		}
+		if(brPed && (!hier || hier->totalLength <= 0.0f)){
+			const char *alias = PedClipAlias(animNames[i]);
+			hier = alias ? CAnimManager::GetAnimation(alias, animBlock) : nil;
+			if(hier && hier->totalLength > 0.0f)
+				++mapped;
+			else{
+				hier = CAnimManager::GetAnimation("IDLE_stance", animBlock);
+				++fallback;
+			}
+		}
+		if(!hier || (animBlock->isANP3 && hier->totalLength <= 0.0f)){
+			debug("Missing animation %s/%s\n", blockName, animNames[i]);
+			DestroyAssociations();
+			return;
+		}
+		assocList[i].Init(clump, hier);
 		assocList[i].animId = firstAnimId + i;
 		assocList[i].groupId = groupId;
 	}
 	numAssociations = numAssocs;
+#ifdef ANDROID
+	if(animBlock->isANP3 && (!brPed || groupId == ASSOCGRP_STD || mapped || fallback))
+		__android_log_print(ANDROID_LOG_INFO, "BRANIM", "group=%s slots=%d exact=%d mapped=%d idleFallback=%d",
+		                    CAnimManager::GetAnimGroupName((AssocGroupId)groupId), numAssocs, numAssocs-mapped-fallback, mapped, fallback);
+#endif
 }

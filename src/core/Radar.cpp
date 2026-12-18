@@ -21,11 +21,20 @@
 #include "SpecialFX.h"
 #include "Font.h"
 #include "SaveBuf.h"
+#ifdef ANDROID
+#include "Timer.h"
+#include "br_texture.h"
+#include "br_catalog.h"
+#include <android/log.h>
+#endif
 
 float CRadar::m_radarRange;
 sRadarTrace CRadar::ms_RadarTrace[NUMRADARBLIPS];
 CVector2D vec2DRadarOrigin;
 int32 gRadarTxdIds[64];
+#ifdef ANDROID
+RwTexture *gRadarTiles[14*14]; // native BR radar tiles (radar###.btx)
+#endif
 
 CSprite2d CRadar::CentreSprite;
 CSprite2d CRadar::MapHereSprite;
@@ -117,14 +126,25 @@ CSprite2d *CRadar::RadarSprites[RADAR_SPRITE_COUNT] = {
 };
 
 // Why this doesn't coincide with world coordinates i don't know
+#ifdef ANDROID // Disable BR crash reporting; frames without lib might not return.
+#define RADAR_MIN_X (-3000.0f)
+#define RADAR_MIN_Y (-3000.0f)
+#define RADAR_MAX_X (1800.0f)
+#define RADAR_MAX_Y (1800.0f)
+#else
 #define RADAR_MIN_X (-2000.0f)
 #define RADAR_MIN_Y (-2000.0f)
 #define RADAR_MAX_X (2000.0f)
 #define RADAR_MAX_Y (2000.0f)
+#endif
 #define RADAR_SIZE_X (RADAR_MAX_X - RADAR_MIN_X)
 #define RADAR_SIZE_Y (RADAR_MAX_Y - RADAR_MIN_Y)
 
+#ifdef ANDROID
+#define RADAR_NUM_TILES (14)
+#else
 #define RADAR_NUM_TILES (8)
+#endif
 #define RADAR_TILE_SIZE (RADAR_SIZE_X / RADAR_NUM_TILES)
 static_assert(RADAR_TILE_SIZE == (RADAR_SIZE_Y / RADAR_NUM_TILES), "CRadar: not a square");
 
@@ -157,17 +177,47 @@ void ClipRadarTileCoords(int32 &x, int32 &y)
 		y = RADAR_NUM_TILES-1;
 }
 
+#ifdef ANDROID // native BR tiles: load on demand, evict when far
+static RwTexture *GetRadarTile(int idx)
+{
+	if (gRadarTiles[idx]) return gRadarTiles[idx];
+	char name[16];
+	snprintf(name, sizeof(name), "radar%02d", idx);
+	gRadarTiles[idx] = br::LoadBtxAsTexture(name);
+	__android_log_print(ANDROID_LOG_INFO, "BRRADAR", "load tile %d '%s' -> %p",
+		idx, name, (void*)gRadarTiles[idx]);
+	return gRadarTiles[idx];
+}
+
 void RequestMapSection(int32 x, int32 y)
 {
 	ClipRadarTileCoords(x, y);
-	CStreaming::RequestTxd(gRadarTxdIds[x + RADAR_NUM_TILES * y], STREAMFLAGS_DONT_REMOVE | STREAMFLAGS_DEPENDENCY);
+	GetRadarTile(x + RADAR_NUM_TILES * y);
 }
 
 void RemoveMapSection(int32 x, int32 y)
 {
-	if (x >= 0 && x <= RADAR_NUM_TILES - 1 && y >= 0 && y <= RADAR_NUM_TILES - 1)
-		CStreaming::RemoveTxd(gRadarTxdIds[x + RADAR_NUM_TILES * y]);
+	if (x >= 0 && x < RADAR_NUM_TILES && y >= 0 && y < RADAR_NUM_TILES) {
+		RwTexture *tex = gRadarTiles[x + RADAR_NUM_TILES * y];
+		if (tex) { RwTextureDestroy(tex); gRadarTiles[x + RADAR_NUM_TILES * y] = nil; }
+	}
 }
+#else
+void RequestMapSection(int32 x, int32 y)
+{
+	ClipRadarTileCoords(x, y);
+	const int slot = gRadarTxdIds[x + RADAR_NUM_TILES * y];
+	if (slot >= 0) CStreaming::RequestTxd(slot, STREAMFLAGS_DONT_REMOVE | STREAMFLAGS_DEPENDENCY);
+}
+
+void RemoveMapSection(int32 x, int32 y)
+{
+	if (x >= 0 && x < RADAR_NUM_TILES && y >= 0 && y < RADAR_NUM_TILES) {
+		const int slot = gRadarTxdIds[x + RADAR_NUM_TILES * y];
+		if (slot >= 0) CStreaming::RemoveTxd(slot);
+	}
+}
+#endif
 
 // Transform from section indices to world coordinates
 void GetTextureCorners(int32 x, int32 y, CVector2D *out)
@@ -688,6 +738,14 @@ void CRadar::DrawMap()
 			m_radarRange = RADAR_MIN_RANGE;
 
 		vec2DRadarOrigin = CVector2D(FindPlayerCentreOfWorld_NoSniperShift());
+#ifdef ANDROID
+		static uint32 lastRadarLog;
+		if (CTimer::GetTimeInMilliseconds() - lastRadarLog >= 2000) {
+			lastRadarLog = CTimer::GetTimeInMilliseconds();
+			__android_log_print(ANDROID_LOG_INFO, "BRRADAR",
+				"drawmap org=(%.1f %.1f) range=%.1f", vec2DRadarOrigin.x, vec2DRadarOrigin.y, m_radarRange);
+		}
+#endif
 		if (FrontEndMenuManager.m_PrefsRadarMode != 1)
 			DrawRadarMap();
 	}
@@ -701,6 +759,18 @@ void CRadar::DrawRadarMap()
 	int x = Floor((vec2DRadarOrigin.x - RADAR_MIN_X) / RADAR_TILE_SIZE);
 	int y = Ceil((RADAR_NUM_TILES - 1) - (vec2DRadarOrigin.y - RADAR_MIN_Y) / RADAR_TILE_SIZE);
 	StreamRadarSections(x, y);
+#ifdef ANDROID
+	static uint32 lastSectionLog;
+	if (CTimer::GetTimeInMilliseconds() - lastSectionLog >= 2000) {
+		lastSectionLog = CTimer::GetTimeInMilliseconds();
+		int loaded = 0;
+		for (int i = 0; i < 14*14; i++) if (gRadarTiles[i]) loaded++;
+		int cx = x, cy = y;
+		ClipRadarTileCoords(cx, cy);
+		__android_log_print(ANDROID_LOG_INFO, "BRRADAR",
+			"tile=(%d %d) tiles_loaded=%d center_tex=%p", x, y, loaded, (void*)gRadarTiles[cx + RADAR_NUM_TILES * cy]);
+	}
+#endif
 
 	RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void*)FALSE);
 	RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
@@ -790,9 +860,20 @@ void CRadar::DrawRadarSection(int32 x, int32 y)
 	GetTextureCorners(x, y, worldPoly);
 	ClipRadarTileCoords(x, y);
 
-	if (!CTheScripts::bPlayerIsInTheStatium &&
-		(!(txd = CTxdStore::GetSlot(gRadarTxdIds[x + RADAR_NUM_TILES * y])->texDict) || !(texture = GetFirstTexture(txd))))
+#ifdef ANDROID
+	texture = GetRadarTile(x + RADAR_NUM_TILES * y);
+	static uint32 lastDrawLog;
+	if (CTimer::GetTimeInMilliseconds() - lastDrawLog >= 2000) {
+		lastDrawLog = CTimer::GetTimeInMilliseconds();
+		__android_log_print(ANDROID_LOG_INFO, "BRRADAR",
+			"section draw x=%d y=%d tex=%p", x, y, (void*)texture);
+	}
+	if (!CTheScripts::bPlayerIsInTheStatium && !texture)
 		return;
+#else
+	if (!CTheScripts::bPlayerIsInTheStatium && !texture)
+		return;
+#endif
 
 	for (i = 0; i < 4; i++)
 		TransformRealWorldPointToRadarSpace(radarCorners[i], worldPoly[i]);
@@ -965,8 +1046,14 @@ CRadar::Initialise()
 	}
 
 	m_radarRange = 350.0f;
-	for (int i = 0; i < 64; i++) 
+	for (int i = 0; i < 64; i++)
 		gRadarTxdIds[i] = CTxdStore::FindTxdSlot(gRadarTexNames[i]);
+#ifdef ANDROID
+	for (int i = 0; i < 14*14; i++)
+		gRadarTiles[i] = nil;
+	__android_log_print(ANDROID_LOG_INFO, "BRRADAR", "native radar backend, %d tiles available",
+		br::GetCatalog().MemberCount() > 0 ? 196 : 0);
+#endif
 }
 
 float CRadar::LimitRadarPoint(CVector2D &point)

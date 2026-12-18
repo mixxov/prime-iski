@@ -4,6 +4,9 @@
 #if defined ANDROID
 #include "br_catalog.h"
 #include "br_texture.h"
+#include "br_bridge.h"
+#include "VehicleModelInfo.h"
+#include "Streaming.h"
 #endif
 
 #include "Game.h"
@@ -37,6 +40,8 @@
 #include "GameLogic.h"
 #include "Garages.h"
 #include "GenericGameStorage.h"
+#include "Automobile.h"
+#include "Bike.h"
 #include "Glass.h"
 #include "HandlingMgr.h"
 #include "Heli.h"
@@ -287,6 +292,9 @@ CGame::InitialiseRenderWare(void)
 
 void CGame::ShutdownRenderWare(void)
 {
+#if defined(ANDROID) && defined(RW_GL3)
+	br::RestoreTextureReader();
+#endif
 #ifdef SCREEN_DROPLETS
 	ScreenDroplets::Shutdown();
 #endif
@@ -325,11 +333,12 @@ void CGame::ShutdownRenderWare(void)
 
 bool CGame::InitialiseOnceAfterRW(void)
 {
-#if defined ANDROID
-	// RenderWare is up now — safe to try a real .mod -> RpClump canary
-	// and a .btx -> RwTexture probe. Both are in-memory only for now.
+#if defined(ANDROID) && defined(RW_GL3)
+	br::InstallTextureReader();
+#ifdef DEBUG
 	br::DebugLoadModelAfterRw();
 	br::DebugLoadFirstTexture();
+#endif
 #endif
 	TheText.Load();
 	CTimer::Initialise();
@@ -468,6 +477,9 @@ bool CGame::Initialise(const char* datFile)
 
 	CFileLoader::LoadLevel("DATA\\DEFAULT.DAT");
 	CFileLoader::LoadLevel(datFile);
+#ifdef ANDROID
+	CFileLoader::LoadBrWorld();
+#endif
 
 	LoadingScreen("Loading the Game", "Add Particles", nil);
 	CWorld::AddParticles();
@@ -499,8 +511,12 @@ bool CGame::Initialise(const char* datFile)
 
 	LoadingScreen("Loading the Game", "Load animations", GetRandomSplashScreen());
 	PUSH_MEMID(MEMID_ANIMATION);
-	CAnimManager::LoadAnimFiles();
+	const bool animationsReady = CAnimManager::LoadAnimFiles();
 	POP_MEMID();
+	if(!animationsReady){
+		CAnimManager::Shutdown();
+		return false;
+	}
 
 	CStreaming::LoadInitialWeapons();
 	CStreaming::LoadAllRequestedModels(0);
@@ -574,6 +590,94 @@ bool CGame::Initialise(const char* datFile)
 	{
 		CTheScripts::StartTestScript();
 		CTheScripts::Process();
+#ifdef ANDROID
+		if (FindPlayerPed()) {
+			bool found = false;
+			float z = CWorld::FindGroundZFor3DCoord(493.5f, 703.1f, 30.0f, &found);
+			if (found && CModelInfo::GetModelInfo("Arz_terN_185", nil)) {
+				FindPlayerPed()->Teleport(CVector(493.5f, 703.1f, z + 1.1f));
+				TheCamera.Fade(0.5f, FADE_IN);
+			}
+// Admiral spawn enabled for #35-diag: log m_handlingId/pHandling before the ctor.
+#if 1
+			// Load admiral.mod from the BR cache and spawn it next to the player.
+			// Synthesize handling if the real handling.cfg never filled it —
+			// otherwise pHandling->Flags reads garbage and Sets->Flags flags crash.
+			tHandlingData *hd = mod_HandlingManager.GetHandlingData((tVehicleType)HANDLING_ADMIRAL);
+			if (hd && hd->nIdentifier != HANDLING_ADMIRAL) {
+				memset(hd, 0, sizeof(*hd));
+				hd->nIdentifier = HANDLING_ADMIRAL;
+				hd->fMass = 1600.0f;
+				hd->Dimension.x = 2.0f; hd->Dimension.y = 5.0f; hd->Dimension.z = 1.6f;
+				hd->Transmission.nNumberOfGears = 5;
+				hd->Transmission.fMaxVelocity = 240.0f / 3.6f;
+				hd->Transmission.fEngineAcceleration = 10.0f;
+				hd->Transmission.nDriveType = '4';
+				hd->Transmission.nEngineType = 'P';
+				hd->fBrakeDeceleration = 10.0f;
+				hd->fBrakeBias = 0.5f;
+				hd->fSteeringLock = 30.0f;
+				hd->fTractionMultiplier = 0.8f;
+				hd->fTractionLoss = 0.85f;
+				hd->fTractionBias = 0.5f;
+				hd->CentreOfMass.z = -0.2f;
+				hd->fSuspensionForceLevel = 1.0f;
+				hd->fSuspensionDampingLevel = 0.5f;
+				hd->fCollisionDamageMultiplier = 0.5f;
+				hd->nPercentSubmerged = 70;
+				mod_HandlingManager.ConvertDataToGameUnits(hd);
+				__android_log_print(ANDROID_LOG_INFO, "BRWORLD", "synthesized handling for ADMIRAL");
+			}
+			// (CStreaming goes through GTA3.IMG, which is a stub — so inject the
+			// clump directly, mirroring how male01.mod is handled for the player.)
+			// BR re-orders vehicles.ide (extra cars at low ids, some removed), so the
+			// hardcoded MI_ADMIRAL enum does NOT point at the admiral — look it up by
+			// name to get its real model index, then spawn by that index.
+			int admiralId = -1;
+			CVehicleModelInfo *vmi = static_cast<CVehicleModelInfo*>(
+				CModelInfo::GetModelInfo("admiral", &admiralId));
+			if (vmi && admiralId >= 0 && br::GetCatalog().Find("admiral.mod")) {
+				if (!vmi->GetRwObject()) {
+					if (RpClump *clump = br::LoadVehicleClump("admiral.mod")) {
+						vmi->SetClump(clump);
+						CStreamingInfo &vinfo = CStreaming::ms_aInfoForModel[admiralId];
+						vinfo.m_loadState = STREAMSTATE_LOADED;
+						vinfo.m_flags = STREAMFLAGS_DONT_REMOVE;
+					}
+				}
+				// vehicles.ide doesn't give the admiral a collision model (that comes
+				// from .col/.img which the BR cache doesn't carry), so m_colModel stays
+				// nil and the CAutomobile ctor derefs it (colModel->lines) -> SIGSEGV.
+				if (vmi->GetColModel() == nil)
+					vmi->SetColModel(&CTempColModels::ms_colModelBBox, false);
+				// Likewise pin the handling slot if GetHandlingId fell off the table.
+				if (vmi->m_handlingId < 0 || vmi->m_handlingId >= NUMHANDLINGS)
+					vmi->m_handlingId = HANDLING_ADMIRAL;
+				tHandlingData *hp = mod_HandlingManager.GetHandlingData((tVehicleType)vmi->m_handlingId);
+				__android_log_print(ANDROID_LOG_INFO, "BRWORLD",
+					"admiral: id=%d handlingId=%d col=%p clump=%p nIdent=%d flags=0x%x isHeli=%d gears=%d maxVel=%f, spawn car",
+					admiralId, (int)vmi->m_handlingId, (void*)vmi->GetColModel(),
+					(void*)vmi->GetRwObject(), hp ? (int)hp->nIdentifier : -1,
+					hp ? (unsigned)hp->Flags : 0, hp ? !!(hp->Flags & HANDLING_IS_HELI) : -1,
+					hp ? (int)hp->Transmission.nNumberOfGears : -1,
+					hp ? (double)hp->Transmission.fMaxVelocity : -1.0);
+				if (vmi->GetRwObject()) {
+					CVehicle *car = new CAutomobile(admiralId, RANDOM_VEHICLE);
+					if (car) {
+						CVector carPos(493.5f + 3.5f, 703.1f, z + 0.5f);
+						car->SetPosition(carPos);
+						car->SetStatus(STATUS_ABANDONED);
+						car->bIsLocked = true;
+						car->bUsesCollision = true;
+						car->AutoPilot.m_nCarMission = MISSION_NONE;
+						car->AutoPilot.m_nTempAction = TEMPACT_NONE;
+						CWorld::Add(car);
+					}
+				}
+			}
+#endif // 0 -- admiral spawn disabled for #34
+		}
+#endif
 		TheCamera.Process();
 	}
 
@@ -630,6 +734,9 @@ bool CGame::ShutDown(void)
 	}
 	
 	CRenderer::Shutdown();
+#ifdef ANDROID
+	CFileLoader::ClearBrWorld();
+#endif
 	CWorld::ShutDown();
 	DMAudio.DestroyAllGameCreatedEntities();
 	CModelInfo::ShutDown();
@@ -877,6 +984,10 @@ void CGame::Process(void)
 #endif
 	uint32 startTime = CTimer::GetCurrentTimeInCycles() / CTimer::GetCyclesPerMillisecond();
 	CStreaming::Update();
+#ifdef ANDROID
+	if(FindPlayerPed() && !CTimer::GetIsPaused())
+		CFileLoader::StreamBrWorld(FindPlayerCoors(), currArea);
+#endif
 	uint32 processTime = CTimer::GetCurrentTimeInCycles() / CTimer::GetCyclesPerMillisecond() - startTime;
 	CWindModifiers::Number = 0;
 	if (!CTimer::GetIsPaused())
@@ -955,8 +1066,18 @@ void CGame::Process(void)
 		if (CReplay::ShouldStandardCameraBeProcessed())
 			TheCamera.Process();
 		CCullZones::Update();
-		if (!CReplay::IsPlayingBack())
+		if (!CReplay::IsPlayingBack()) {
+#if defined(ANDROID) && !defined(NDEBUG)
+			static uint32 lastSample;
+			if (FindPlayerPed() && CTimer::GetTimeInMilliseconds() - lastSample >= 1000) {
+				lastSample = CTimer::GetTimeInMilliseconds();
+				CVector pos = FindPlayerCoors();
+				__android_log_print(ANDROID_LOG_INFO, "BRWORLD", "pos=%.1f %.1f %.1f health=%.1f fade=%d",
+				                    pos.x, pos.y, pos.z, FindPlayerPed()->m_fHealth, TheCamera.GetScreenFadeStatus());
+			}
+#endif
 			CGameLogic::Update();
+		}
 		CBridge::Update();
 		CCoronas::DoSunAndMoon();
 		CCoronas::Update();

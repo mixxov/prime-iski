@@ -649,13 +649,14 @@ MarkerAtomicCB(RpAtomic *atomic, void *data)
 bool
 C3dMarker::AddMarker(uint32 identifier, uint16 type, float fSize, uint8 r, uint8 g, uint8 b, uint8 a, uint16 pulsePeriod, float pulseFraction, int16 rotateRate)
 {
-	m_nIdentifier = identifier;
-
+	if (type >= NUMMARKERTYPES || !C3dMarkers::m_pRpClumpArray[type]) return false;
 	m_Matrix.SetUnity();
 
 	RpAtomic *origAtomic;
 	origAtomic = nil;
 	RpClumpForAllAtomics(C3dMarkers::m_pRpClumpArray[type], MarkerAtomicCB, &origAtomic);
+	if (!origAtomic) return false;
+	m_nIdentifier = identifier;
 
 	RpAtomic *atomic = RpAtomicClone(origAtomic);
 	RwFrame *frame = RwFrameCreate();
@@ -892,7 +893,8 @@ C3dMarkers::PlaceMarker(uint32 identifier, uint16 type, CVector &pos, float size
 	if (pMarker->m_nIdentifier != 0)
 		pMarker->DeleteMarkerObject();
 
-	pMarker->AddMarker(identifier, type, size, r, g, b, a, pulsePeriod, pulseFraction, rotateRate);
+	if (!pMarker->AddMarker(identifier, type, size, r, g, b, a, pulsePeriod, pulseFraction, rotateRate))
+		return nil;
 	if (type == MARKERTYPE_CYLINDER || type == MARKERTYPE_0 || type == MARKERTYPE_2) {
 		if ((playerPos - pos).MagnitudeSqr() < sq(100.f) && CColStore::HasCollisionLoaded(CVector2D(pos))) {
 			float z = CWorld::FindGroundZFor3DCoord(pos.x, pos.y, pos.z + 1.0f, nil);

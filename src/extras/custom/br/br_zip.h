@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <map>
 #include <string>
 #include <vector>
@@ -32,7 +33,7 @@ public:
 	bool Open(const char *path);
 	void Close();
 
-	// Resolve a member by name (case-insensitive, extension-normalized).
+	// Match the full file name, case-insensitively.
 	const ZipEntry *Find(const char *name) const;
 
 	// Extract a member into `out`. Verifies CRC32.
@@ -53,8 +54,7 @@ private:
 	std::map<std::string, size_t> m_byName;
 };
 
-// Lowercases a member name and drops a trailing extension, so
-// "Player.MOD", "player.mod" and "player" all resolve alike.
+// Fold ASCII case but preserve the file type.
 std::string ZipNormalizeName(const char *name);
 
 } // namespace br

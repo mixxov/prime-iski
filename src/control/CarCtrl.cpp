@@ -895,6 +895,8 @@ CCarCtrl::ChooseGangCarModel(int32 gang)
 void
 CCarCtrl::AddToCarArray(int32 id, int32 vehclass)
 {
+	if(vehclass < 0 || vehclass >= TOTAL_CUSTOM_CLASSES || TotalNumOfCarsOfRating[vehclass] >= MAX_CAR_MODELS_IN_ARRAY)
+		return;
 	assert(TotalNumOfCarsOfRating[vehclass] < MAX_CAR_MODELS_IN_ARRAY);
 	CarArrays[vehclass][TotalNumOfCarsOfRating[vehclass]++] = id;
 }

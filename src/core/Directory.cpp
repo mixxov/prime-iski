@@ -22,7 +22,11 @@ CDirectory::ReadDirFile(const char *filename)
 	DirectoryInfo dirinfo;
 
 	fd = CFileMgr::OpenFile(filename, "rb");
-	while(CFileMgr::Read(fd, (char*)&dirinfo, sizeof(dirinfo)))
+	if(!fd){
+		debug("Missing directory index: %s\n", filename);
+		return;
+	}
+	while(numEntries < maxEntries && CFileMgr::Read(fd, (char*)&dirinfo, sizeof(dirinfo)) == sizeof(dirinfo))
 		AddItem(dirinfo);
 	CFileMgr::CloseFile(fd);
 }

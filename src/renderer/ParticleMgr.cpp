@@ -24,35 +24,34 @@ void cParticleSystemMgr::Initialise()
 void cParticleSystemMgr::LoadParticleData()
 {
 	CFileMgr::SetDir("DATA");
-	CFileMgr::LoadFile(ParticleFilename, work_buff, ARRAY_SIZE(work_buff), "r");
+	int32 bytes = CFileMgr::LoadFile(ParticleFilename, work_buff, ARRAY_SIZE(work_buff), "r");
 	CFileMgr::SetDir("");
+	if(bytes <= 0 || bytes > (int32)ARRAY_SIZE(work_buff))
+		return;
 	
 	tParticleSystemData *entry = nil;
 	int32 type = PARTICLE_FIRST;
 	
 	char *lineStart = (char *)work_buff;
-	char *lineEnd = lineStart + 1;
+	char *end = lineStart + bytes;
 	
 	char line[500];
 	char delims[4];
 
-	while ( true )
+	while (lineStart < end && type < MAX_PARTICLES)
 	{
-		ASSERT(lineStart != nil);
-		ASSERT(lineEnd != nil);
-		
-		while ( *lineEnd != '\n' )
+		char *lineEnd = lineStart;
+		while (lineEnd < end && *lineEnd != '\n')
 			++lineEnd;
 		
 		int32 lineLength = lineEnd - lineStart;
-#ifdef GTA_PS2
-		// CRs are left untouched. we assume every line ends in one
-		lineLength--;
-#endif
-		
-		ASSERT(lineLength < 500);
-
-		strncpy(line, lineStart, lineLength);
+		char *start = lineStart;
+		lineStart = lineEnd < end ? lineEnd + 1 : end;
+		if(lineLength && start[lineLength-1] == '\r')
+			--lineLength;
+		if(!lineLength || lineLength >= (int32)sizeof(line))
+			continue;
+		memcpy(line, start, lineLength);
 		
 		line[lineLength] = '\0';
 		
@@ -67,7 +66,8 @@ void cParticleSystemMgr::LoadParticleData()
 			
 			char *value = strtok(line, delims);
 			
-			ASSERT(value != nil);
+			if(!value || *value == ';' || strlen(value) >= sizeof(m_aParticles[0].m_aName))
+				continue;
 			
 			do
 			{	
@@ -246,14 +246,12 @@ void cParticleSystemMgr::LoadParticleData()
 
 				param++;
 
+				// Extended rows can have trailing columns, never a second particle.
 				if ( param > CFG_PARAM_LAST )
-					param = CFG_PARAM_FIRST;
+					break;
 		
 			} while ( value != nil );
 		}
 		
-		lineEnd++;
-		lineStart = lineEnd;
-		lineEnd++;
 	}
 }

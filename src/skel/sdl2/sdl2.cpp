@@ -1352,8 +1352,14 @@ main(int argc, char *argv[])
     sigaction(SIGUSR1, &sa, NULL);
 #endif
 
+#if defined(ANDROID) && defined(DEBUG)
+    bool animPreview = false;
+#endif
     for(i = 1; i < argc; i++)
     {
+#if defined(ANDROID) && defined(DEBUG)
+        if(strcmp(argv[i], "--anim-preview") == 0) animPreview = true;
+#endif
         if(strcmp(argv[i], "--dir") == 0 && i + 1 < argc) {
             const char *gamePath = argv[i+1];
             setenv("STORAGE_ROOT", gamePath, 1);
@@ -1651,6 +1657,32 @@ main(int argc, char *argv[])
                         if ( !CGame::InitialiseOnceAfterRW() )
                             RsGlobal.quit = TRUE;
 
+#if defined(ANDROID) && defined(DEBUG)
+                        if (animPreview && !RsGlobal.quit) {
+                            FrontEndMenuManager.m_bMenuActive = true;
+                            if (CAnimViewer::BeginAnp3Preview()) {
+                                Uint32 last = SDL_GetTicks();
+                                while (!RsGlobal.quit && !SDL_QuitRequested()) {
+                                    inputEventHandler();
+                                    Uint32 now = SDL_GetTicks();
+                                    if (!ForegroundApp || WindowIconified) {
+                                        last = now;
+                                        SDL_Delay(20);
+                                        continue;
+                                    }
+                                    if (now - last < 16) {
+                                        SDL_Delay(1);
+                                        continue;
+                                    }
+                                    if (!CAnimViewer::DrawAnp3Preview(Min(now - last, 100u) * 0.001f)) break;
+                                    last = now;
+                                }
+                            }
+                            CAnimViewer::EndAnp3Preview();
+                            RsGlobal.quit = TRUE;
+                            break;
+                        }
+#endif
 #ifdef PS2_MENU
                         gGameState = GS_INIT_PLAYING_GAME;
 #else
@@ -1702,7 +1734,10 @@ main(int argc, char *argv[])
                         if ( FrontEndMenuManager.m_bWantToLoad )
 #endif
                         {
-                            InitialiseGame();
+                            if (!InitialiseGame()) {
+                                RsGlobal.quit = TRUE;
+                                break;
+                            }
                             FrontEndMenuManager.m_bGameNotLoaded = false;
                             gGameState = GS_PLAYING_GAME;
                             TRACE("gGameState = GS_PLAYING_GAME;");
@@ -1736,7 +1771,10 @@ main(int argc, char *argv[])
 							CGame::currLevel = (eLevelName)TheMemoryCard.GetLevelToLoad();
 						}
 #else
-                        InitialiseGame();
+                        if (!InitialiseGame()) {
+                            RsGlobal.quit = TRUE;
+                            break;
+                        }
 
                         FrontEndMenuManager.m_bGameNotLoaded = false;
 #endif

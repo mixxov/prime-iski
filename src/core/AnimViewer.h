@@ -10,6 +10,11 @@ public:
 	static void Render();
 	static void Shutdown();
 	static void Update();
+#if defined(ANDROID) && defined(DEBUG)
+	static bool BeginAnp3Preview();
+	static bool DrawAnp3Preview(float dt);
+	static void EndAnp3Preview();
+#endif
 };
 
 #endif // __GTA_ANIMVIEWER_H__

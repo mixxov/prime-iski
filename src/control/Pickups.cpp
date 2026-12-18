@@ -825,6 +825,14 @@ CPickups::RemovePickUp(int32 pickupIndex)
 int32
 CPickups::GenerateNewOne(CVector pos, uint32 modelIndex, uint8 type, uint32 quantity, uint32 rate, bool highPriority, char* pText)
 {
+	// Script IDs may be absent or refer to a different model on a custom map.
+	CBaseModelInfo *model = modelIndex < MODELINFOSIZE ? CModelInfo::GetModelInfo(modelIndex) : nil;
+	if (!model || !model->IsSimple() || !model->GetColModel()) {
+#ifdef ANDROID
+		__android_log_print(ANDROID_LOG_WARN, "BRWORLD", "Skipping incompatible pickup model=%u", modelIndex);
+#endif
+		return -1;
+	}
 	bool bFreeFound = false;
 	int32 slot = 0;
 

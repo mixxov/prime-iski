@@ -83,6 +83,7 @@ struct CAnimBlock
 {
 	char name[MAX_ANIMBLOCK_NAME];
 	bool isLoaded;
+	bool isANP3;
 	int16 refCount;
 	int32 firstIndex;	// first animtion in ms_aAnimations
 	int32 numAnims;
@@ -137,7 +138,8 @@ public:
 	static CAnimBlendAssociation *AddAnimation(RpClump *clump, AssocGroupId groupId, AnimationId animId);
 	static CAnimBlendAssociation *AddAnimationAndSync(RpClump *clump, CAnimBlendAssociation *syncanim, AssocGroupId groupId, AnimationId animId);
 	static CAnimBlendAssociation *BlendAnimation(RpClump *clump, AssocGroupId groupId, AnimationId animId, float delta);
-	static void LoadAnimFiles(void);
+	static bool LoadAnimFiles(void);
+	static bool LoadAnimFileANP3(const uint8_t *data, size_t size);
 	static void LoadAnimFile(const char *filename);
 	static void LoadAnimFile(RwStream *stream, bool compress, char (*uncompressedAnims)[32] = nil);
 	static void CreateAnimAssocGroups(void);

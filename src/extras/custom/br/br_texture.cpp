@@ -1,139 +1,155 @@
-// br_texture.cpp — see br_texture.h
 #include "br_texture.h"
-
-#include <cstring>
-#include <vector>
-
-#include "common.h"
+#include "br_btx.h"
 #include "br_catalog.h"
+#include "common.h"
 
-#if defined ANDROID
+#if defined(ANDROID) && defined(RW_GL3)
 #include <android/log.h>
 #define BTLOG(...) __android_log_print(ANDROID_LOG_INFO, "BRTEX", __VA_ARGS__)
-#else
-#define BTLOG(...) debug(__VA_ARGS__)
-#endif
 
-static inline uint32_t rd32(const uint8_t *p)
+namespace br {
+
+static RwTextureCallBackRead previousReader;
+
+static bool Upload(RwRaster *ras, const uint8_t *data, const BtxInfo &info)
 {
-	uint32_t v;
-	memcpy(&v, p, 4);
-	return v;
-}
+	using rw::gl3::Gl3Raster;
+	Gl3Raster *native = GETGL3RASTEREXT(ras);
+	const bool compressed = info.codec == BtxCodec::Astc || info.codec == BtxCodec::Etc1;
+	const bool alpha = info.codec == BtxCodec::Rgba8 || info.codec == BtxCodec::Rgba4 || info.codec == BtxCodec::Astc;
+	const GLenum format = alpha ? GL_RGBA : GL_RGB;
+	const GLenum type = info.codec == BtxCodec::Rgb565Rev ? GL_UNSIGNED_SHORT_5_6_5 :
+	                    info.codec == BtxCodec::Rgba4 ? GL_UNSIGNED_SHORT_4_4_4_4 : GL_UNSIGNED_BYTE;
 
-static const uint8_t KTX_ID[12] = {
-	0xAB, 'K', 'T', 'X', ' ', '1', '1', 0xBB, 0x0D, 0x0A, 0x1A, 0x0A
-};
-
-bool br::ParseBtxHeader(const void *data, size_t size, BtxInfo *out)
-{
-	if (!data || size < 0x40)
-		return false;
-	const uint8_t *base = (const uint8_t *)data;
-	// BR .btx: 4-byte prefix, then the KTX 11 identifier.
-	const uint8_t *p = nullptr;
-	for (size_t i = 0; i + 12 <= size; i++) {
-		if (memcmp(base + i, KTX_ID, 12) == 0) { p = base + i; break; }
+	// Use librw's binding cache. Restore the previous texture and unpack state
+	// even if the driver rejects a format or runs out of texture memory.
+	GLint alignment = 4;
+	glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	const GLuint prev = rw::gl3::bindTexture(native->texid);
+	const GLenum before = glGetError();
+	if (before != GL_NO_ERROR)
+		BTLOG("GL state before texture upload: 0x%x", before);
+	std::vector<uint16_t> converted;
+	for (uint32_t i = 0; i < info.mipLevels; ++i) {
+		const BtxLevel &level = info.levels[i];
+		const void *pixels = data + level.offset;
+		if (compressed) {
+			glCompressedTexImage2D(GL_TEXTURE_2D, i, info.glInternalFormat,
+			                       level.width, level.height, 0, level.bytes, pixels);
+		} else {
+			// GL_UNSIGNED_SHORT_5_6_5_REV is unavailable in GLES.
+			if (info.codec == BtxCodec::Rgb565Rev) {
+				converted.resize(level.bytes / 2);
+				for (size_t j = 0; j < converted.size(); ++j) {
+					uint16_t v;
+					memcpy(&v, data + level.offset + j * 2, 2);
+					converted[j] = (v << 11) | (v & 0x07e0) | (v >> 11);
+				}
+				pixels = converted.data();
+			}
+			glTexImage2D(GL_TEXTURE_2D, i, info.glInternalFormat, level.width, level.height,
+			             0, format, type, pixels);
+		}
 	}
-	if (!p)
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, info.mipLevels - 1);
+	const GLenum error = glGetError();
+	rw::gl3::bindTexture(prev);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+	if (error != GL_NO_ERROR) {
+		BTLOG("GL upload failed: format=0x%x error=0x%x", info.glInternalFormat, error);
 		return false;
-	const uint8_t *h = p + 12; // KTX fields begin after the 12-byte identifier
-	if ((size_t)(h - base) + 0x40 > size)
-		return false;
-
-	uint32_t glType = rd32(h + 0x10);
-	uint32_t glFormat = rd32(h + 0x18);
-	uint32_t glInternal = rd32(h + 0x1C);
-
-	out->width = (RwInt32)rd32(h + 0x24);
-	out->height = (RwInt32)rd32(h + 0x28);
-	out->mipLevels = (RwInt32)rd32(h + 0x38);
-	out->glInternalFormat = glInternal;
-
-	// OpenGL compressed ASTC internal formats: 0x93B0 .. 0x93C7
-	static const int blocks[24][2] = {
-		{4,4},{4,5},{5,4},{5,5},{6,5},{5,6},{6,6},{8,5},
-		{5,8},{8,6},{6,8},{8,8},{10,5},{5,10},{10,6},{6,10},
-		{8,10},{10,8},{10,10},{12,10},{10,12},{12,12},{6,6},{8,8}
-	};
-	if (glInternal >= 0x93B0 && glInternal <= 0x93C7) {
-		out->codec = BtxCodec::Astc;
-		out->astcBlockX = blocks[glInternal - 0x93B0][0];
-		out->astcBlockY = blocks[glInternal - 0x93B0][1];
-	} else if (glType == 0x1401 && (glFormat == 0x1908 || glFormat == 0x1907)) {
-		out->codec = BtxCodec::Rgba8;
-	} else if (glInternal == 0x8D64 || glFormat == 0x8D64) {
-		out->codec = BtxCodec::Etc1;
-	} else {
-		out->codec = BtxCodec::Unknown;
 	}
+	native->internalFormat = info.glInternalFormat;
+	native->format = format;
+	native->type = type;
+	native->isCompressed = compressed;
+	native->numLevels = info.mipLevels;
+	native->hasAlpha = alpha;
 	return true;
 }
 
-RwTexture *br::LoadBtxAsTexture(const char *name)
+RwTexture *LoadBtxAsTexture(const char *name)
 {
-	std::vector<uint8_t> raw;
-	if (!GetCatalog().Read(name, raw)) {
-		BTLOG("texture %s not found", name);
+	if (!name || !*name)
 		return nullptr;
-	}
+	std::string stem(name);
+	if (stem.size() > 4 && ZipNormalizeName(name).compare(stem.size() - 4, 4, ".btx") == 0)
+		stem.resize(stem.size() - 4);
+	std::vector<uint8_t> raw;
+		if(!GetCatalog().Read((stem + ".btx").c_str(), raw)) {
+			BTLOG("%s.btx: not found in catalog", name);
+			return nullptr;
+		}
 	BtxInfo info;
 	if (!ParseBtxHeader(raw.data(), raw.size(), &info)) {
-		BTLOG("texture %s: bad KTX header", name);
+		BTLOG("%s: invalid or unsupported BTX", name);
 		return nullptr;
 	}
 
-	// Find the identifier again so the mip payload offset is relative to it.
-	const uint8_t *base = raw.data();
-	const uint8_t *idp = nullptr;
-	for (size_t i = 0; i + 12 <= raw.size(); i++) {
-		if (memcmp(base + i, KTX_ID, 12) == 0) { idp = base + i; break; }
-	}
-	const uint8_t *h = idp + 12;
-	uint32_t kv = rd32(h + 0x3C);
-	size_t dataOff = (size_t)(h - base) + 0x40 + kv;
-
-	if (info.codec == BtxCodec::Rgba8) {
-		size_t need = (size_t)info.width * (size_t)info.height * 4;
-		if (dataOff + 4 + need > raw.size()) {
-			BTLOG("texture %s: RGBA8 payload truncated", name);
-			return nullptr;
-		}
-		RwImage *img = RwImageCreate(info.width, info.height, 32);
-		if (!img)
-			return nullptr;
-		RwImageAllocatePixels(img);
-		uint8_t *dst = RwImageGetPixels(img);
-		int32 stride = RwImageGetStride(img);
-		const uint8_t *src = raw.data() + dataOff + 4;
-		for (int y = 0; y < info.height; y++)
-			memcpy(dst + (size_t)y * stride, src + (size_t)y * info.width * 4,
-			       (size_t)info.width * 4);
-
-		int32 w, hgt, d, f;
-		RwImageFindRasterFormat(img, rwRASTERTYPETEXTURE, &w, &hgt, &d, &f);
-		RwRaster *ras = RwRasterCreate(w, hgt, d, f);
-		if (ras) {
-			RwRasterSetFromImage(ras, img);
-			RwTexture *tex = RwTextureCreate(ras);
-			BTLOG("texture %s: RGBA8 %dx%d -> %p", name, info.width, info.height, (void*)tex);
-			RwImageDestroy(img);
-			return tex;
-		}
-		RwImageDestroy(img);
+	const int flags = rwRASTERTYPETEXTURE | rwRASTERFORMAT8888 |
+	                  (info.mipLevels > 1 ? rwRASTERFORMATMIPMAP : 0);
+	RwRaster *ras = RwRasterCreate(info.width, info.height, 32, flags);
+	if (!ras)
+		return nullptr;
+	if (!Upload(ras, raw.data(), info)) {
+		RwRasterDestroy(ras);
 		return nullptr;
 	}
-
-	uint32_t mipSize = dataOff + 4 <= raw.size() ? rd32(raw.data() + dataOff) : 0;
-	BTLOG("texture %s: codec=%d ASTC %dx%d %dx%d mip0=%u (GL upload pending)",
-	      name, (int)info.codec, info.astcBlockX, info.astcBlockY,
-	      info.width, info.height, mipSize);
-	return nullptr;
+	RwTexture *tex = RwTextureCreate(ras);
+	if (!tex) {
+		RwRasterDestroy(ras);
+		return nullptr;
+	}
+	RwTextureSetName(tex, stem.substr(0, 31).c_str());
+	RwTextureSetFilterMode(tex, info.mipLevels > 1 ? rwFILTERLINEARMIPLINEAR : rwFILTERLINEAR);
+#ifdef DEBUG
+	static unsigned logged = 0;
+	if (logged++ < 24)
+		BTLOG("%s: GL=0x%x %ux%u mips=%u block=%ux%u uploaded", name, info.glInternalFormat,
+		      info.width, info.height, info.mipLevels, info.astcBlockX, info.astcBlockY);
+#endif
+	return tex;
 }
 
-void br::DebugLoadFirstTexture()
+static RwTexture *ReadTexture(const char *name, const char *mask)
 {
-	// Most .btx in the cache are ASTC; RGBA8 lives in texture archives too.
-	RwTexture *t = LoadBtxAsTexture("radar00.btx");
-	BTLOG("DebugLoadFirstTexture: %s", t ? "OK" : "FAILED (compressed pending)");
+	if (RwTexture *tex = LoadBtxAsTexture(name))
+		return tex;
+	return previousReader ? previousReader(name, mask) : nullptr;
 }
+
+void InstallTextureReader()
+{
+	if (GetCatalog().ArchiveCount() && rw::Texture::readCB != ReadTexture) {
+		previousReader = rw::Texture::readCB;
+		rw::Texture::readCB = ReadTexture;
+		BTLOG("reader active, GL=%s", (const char *)glGetString(GL_VERSION));
+	}
+}
+
+void RestoreTextureReader()
+{
+	if (rw::Texture::readCB == ReadTexture)
+		rw::Texture::readCB = previousReader;
+	previousReader = nullptr;
+}
+
+void DebugLoadFirstTexture()
+{
+#ifdef DEBUG
+	if (!GetCatalog().ArchiveCount())
+		return;
+	const char *names[] = {"radar00.btx", "fersup_badge.btx", "T_pr_wrcarw_a.btx",
+	                       "celica_eng.btx", "br_server_select_bg.btx"};
+	for (const char *name : names) {
+		RwTexture *tex = LoadBtxAsTexture(name);
+		BTLOG("probe %s: %s", name, tex ? "OK" : "FAILED");
+		if (tex)
+			RwTextureDestroy(tex);
+	}
+#endif
+}
+
+} // namespace br
+#endif

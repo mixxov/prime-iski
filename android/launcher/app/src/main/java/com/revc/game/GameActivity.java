@@ -100,6 +100,9 @@ public class GameActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
+        if (BuildConfig.DEBUG && getIntent().getBooleanExtra("primeAnimPreview", false)) {
+            return new String[]{"--dir", getGameDir().getAbsolutePath(), "--anim-preview"};
+        }
         return new String[]{"--dir", getGameDir().getAbsolutePath()};
     }
 

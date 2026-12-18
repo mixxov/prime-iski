@@ -215,7 +215,7 @@ CPedStats::Initialise(void)
 	for(i = 0; i < NUM_PEDSTATS; i++){
 		ms_apPedStats[i] = new CPedStats;
 		ms_apPedStats[i]->m_type = PEDSTAT_PLAYER;
-		ms_apPedStats[i]->m_name[8] = 'R';	// WHAT?
+		ms_apPedStats[i]->m_name[0] = '\0';
 		ms_apPedStats[i]->m_fleeDistance = 20.0f;
 		ms_apPedStats[i]->m_headingChangeRate = 15.0f;
 		ms_apPedStats[i]->m_fear = 50;

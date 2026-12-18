@@ -2,6 +2,9 @@
 
 #include "Script.h"
 #include "ScriptCommands.h"
+#ifdef ANDROID
+#include "br_catalog.h"
+#endif
 
 #include "AnimBlendAssociation.h"
 #include "AudioManager.h"
@@ -759,6 +762,18 @@ void CTheScripts::Init()
 	if(CPad::GetPad(0)->GetChar('D')) ScriptToLoad = 2;
 
 	int mainf = OpenScript();
+#ifdef ANDROID
+	// The BR installation can ship just the local freeroam script. Keep the
+	// selection for subsequent mission reads through OpenScript().
+	if(!mainf && ScriptToLoad == 0 && br::GetCatalog().Find("ped.ani")){
+		ScriptToLoad = 1;
+		mainf = OpenScript();
+		if(mainf)
+			__android_log_print(ANDROID_LOG_INFO, "BRWORLD", "Using data/freeroam_miami.scm");
+		else
+			ScriptToLoad = 0;
+	}
+#endif
 #else
 	CFileMgr::SetDir("data");
 	int mainf = CFileMgr::OpenFile("main.scm", "rb");
@@ -1620,7 +1635,15 @@ int8 CRunningScript::ProcessCommands0To99(int32 command)
 			CStreaming::RequestSpecialModel(MI_PLAYER, "player", STREAMFLAGS_DONT_REMOVE | STREAMFLAGS_DEPENDENCY);
 			CStreaming::LoadAllRequestedModels(false);
 		}
+		if(!CModelInfo::GetModelInfo(MI_PLAYER) || !CModelInfo::GetModelInfo(MI_PLAYER)->GetRwObject()){
+			debug("Cannot create player without a loaded model\n");
+			RsGlobal.quit = TRUE;
+			return 1;
+		}
 		CPlayerPed::SetupPlayerPed(index);
+#ifdef ANDROID
+		__android_log_print(ANDROID_LOG_INFO, "BRWORLD", "player created: index=%d", index);
+#endif
 		CWorld::Players[index].m_pPed->CharCreatedBy = MISSION_CHAR;
 		CPlayerPed::DeactivatePlayerPed(index);
 		CVector pos = *(CVector*)&ScriptParams[1];

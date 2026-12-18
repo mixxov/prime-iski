@@ -37,6 +37,10 @@
 #include "Font.h"
 #include "Frontend.h"
 #include "VarConsole.h"
+#ifdef ANDROID
+#include "br_bridge.h"
+#include "br_catalog.h"
+#endif
 
 bool CStreaming::ms_disableStreaming;
 bool CStreaming::ms_bLoadingBigModel;
@@ -1601,6 +1605,20 @@ CStreaming::SetMissionDoesntRequireModel(int32 id)
 void
 CStreaming::LoadInitialPeds(void)
 {
+#ifdef ANDROID
+	// player.mod is only a reference rig. Use the compatible full civilian mesh.
+	CBaseModelInfo *player = CModelInfo::GetModelInfo(MI_PLAYER);
+	CStreamingInfo &info = ms_aInfoForModel[MI_PLAYER];
+	if(player && player->GetModelType() == MITYPE_PED && !player->GetRwObject() &&
+	   info.m_loadState == STREAMSTATE_NOTLOADED && !info.GetCdSize() && br::GetCatalog().Find("player.mod")){
+		if(RpClump *skin = br::LoadPedClump("male01.mod")){
+			static_cast<CPedModelInfo*>(player)->SetClump(skin);
+			info.m_loadState = STREAMSTATE_LOADED;
+			info.m_flags = STREAMFLAGS_DONT_REMOVE;
+			__android_log_print(ANDROID_LOG_INFO, "BRWORLD", "player model ready: male01.mod");
+		}
+	}
+#endif
 	RequestModel(MI_COP, STREAMFLAGS_DONT_REMOVE);
 	RequestModel(MI_MALE01, STREAMFLAGS_DONT_REMOVE);
 	RequestModel(MI_TAXI_D, STREAMFLAGS_DONT_REMOVE);

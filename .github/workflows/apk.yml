@@ -75,8 +75,6 @@ jobs:
 
       - name: Build APK
         working-directory: android/launcher
-        env:
-          ANDROID_SDK_ROOT: ${{ runner.workspace }}/android-sdk
         run: |
           set -o pipefail
           ./gradlew assembleDebug --no-daemon --stacktrace --build-cache 2>&1 | tee "$GITHUB_WORKSPACE/build.log"

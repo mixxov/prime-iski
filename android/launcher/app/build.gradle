@@ -9,6 +9,7 @@ android {
 
     defaultConfig {
         applicationId "com.revc.game"
+        manifestPlaceholders = [launcherLabel: "@string/app_name"]
         minSdk 24
         targetSdk 35
         versionCode 12
@@ -55,6 +56,12 @@ android {
 
         debug {
             signingConfig signingConfigs.debug
+
+            // Keep CI-signed installs intact when using a local debug key.
+            if (project.hasProperty("primeLocal")) {
+                applicationIdSuffix ".prime"
+                manifestPlaceholders = [launcherLabel: "PRIME Local"]
+            }
 
             externalNativeBuild {
                 cmake {
