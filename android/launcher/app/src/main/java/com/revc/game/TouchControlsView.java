@@ -78,6 +78,7 @@ public class TouchControlsView extends View {
 
     private static final long DOUBLE_TAP_MS = 350L;
     private static final long CROUCH_HOLD_MS = 320L;
+    private static final int LAYOUT_VERSION = 3; // bump when the BR layout changes
 
     private static final int CONTEXT_MENU = 0;
     private static final int CONTEXT_ON_FOOT = 1;
@@ -373,6 +374,10 @@ public class TouchControlsView extends View {
         viewContext = context;
 
         layoutPrefs = context.getSharedPreferences("touch_controls_layout", Context.MODE_PRIVATE);
+        // The BR layout moved every control; old hand-dragged offsets would
+        // put buttons off screen, so start from defaults on a version change.
+        if (layoutPrefs.getInt("layout_version", 0) != LAYOUT_VERSION)
+            layoutPrefs.edit().clear().putInt("layout_version", LAYOUT_VERSION).apply();
         renderScalePercent = RENDER_SCALE_UI_ENABLED ? layoutPrefs.getInt(PREF_RENDER_SCALE, RENDER_SCALE_MAX) : RENDER_SCALE_MAX;
 
         fillPaint.setColor(Color.WHITE);
