@@ -6,6 +6,7 @@
 #include "Darkel.h"
 #include "Hud.h"
 #include "BRHud.h"
+#include "br_texture.h"
 #include "Messages.h"
 #include "Frontend.h"
 #include "Font.h"
@@ -1084,9 +1085,23 @@ void CHud::Draw()
 				rect.Grow(6.0f);
 #endif
 				rect.Translate(SCREEN_SCALE_X_FIX(0.0f), SCREEN_SCALE_Y_FIX(2.0f));
-				Sprites[HUD_RADARDISC].Draw(rect, CRGBA(0, 0, 0, 255));
-				rect.Translate(SCREEN_SCALE_X_FIX(0.0f), SCREEN_SCALE_Y_FIX(-2.0f));
-				Sprites[HUD_RADARDISC].Draw(rect, RADARDISC_COLOR);
+				static RwTexture *brDisc = nil;
+				static int discRetry = 0;
+				if (!brDisc && (++discRetry % 30) == 0)
+					brDisc = br::LoadBtxAsTexture("hud2_radar_disc");
+				if (brDisc) {
+					// BR radar disc replaces the vanilla HUD.TXD sprite (which
+					// is blank with the BR cache) and hides the missing tiles.
+					CSprite2d::DrawRect(rect, CRGBA(12, 14, 18, 210));
+					static CSprite2d discSprite;
+					discSprite.m_pTexture = brDisc;
+					discSprite.Draw(rect, CRGBA(255, 255, 255, 255));
+					discSprite.m_pTexture = nil;
+				} else {
+					Sprites[HUD_RADARDISC].Draw(rect, CRGBA(0, 0, 0, 255));
+					rect.Translate(SCREEN_SCALE_X_FIX(0.0f), SCREEN_SCALE_Y_FIX(-2.0f));
+					Sprites[HUD_RADARDISC].Draw(rect, RADARDISC_COLOR);
+				}
 			}
 			CRadar::DrawBlips();
 		}

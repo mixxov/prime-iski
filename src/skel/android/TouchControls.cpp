@@ -99,18 +99,17 @@ Java_com_revc_game_TouchControlsView_nativeSkipCutscene(JNIEnv *env, jobject obj
 	CCutsceneMgr::FinishCutscene();
 }
 
-// BR mobile "passenger" button: reVC has no separate pad binding, so pick the
-// closest enterable vehicle and set the same objective the game uses in
-// CPlayerInfo::Process when entering as a passenger.
-JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeEnterPassenger(JNIEnv *env, jobject obj)
+// Fly mod state, read by CPhysical::ApplyGravity / CPlayerPed control code.
+bool g_flyMode = false;
+
+static CVehicle *NearestEnterableVehicle()
 {
 	CPlayerPed *player = FindPlayerPed();
 	if (!player || player->InVehicle())
-		return;
-
+		return nullptr;
 	CVehiclePool *pool = CPools::GetVehiclePool();
 	if (!pool)
-		return;
+		return nullptr;
 
 	const CVector &pos = player->GetPosition();
 	CVehicle *best = nullptr;
@@ -128,9 +127,28 @@ JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeEnterPassenger(JNIEnv *e
 			best = veh;
 		}
 	}
+	return best;
+}
 
-	if (best)
-		player->SetObjective(OBJECTIVE_ENTER_CAR_AS_PASSENGER, best);
+// BR mobile "passenger" button: reVC has no separate pad binding, so pick the
+// closest enterable vehicle and set the same objective the game uses in
+// CPlayerInfo::Process when entering as a passenger.
+JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeEnterPassenger(JNIEnv *env, jobject obj)
+{
+	if (CVehicle *best = NearestEnterableVehicle()) {
+		if (CPlayerPed *player = FindPlayerPed())
+			player->SetObjective(OBJECTIVE_ENTER_CAR_AS_PASSENGER, best);
+	}
+}
+
+JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeHasVehicleNearby(JNIEnv *env, jobject obj)
+{
+	return NearestEnterableVehicle() != nullptr ? JNI_TRUE : JNI_FALSE;
+}
+
+JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeToggleFlyMode(JNIEnv *env, jobject obj)
+{
+	g_flyMode = !g_flyMode;
 }
 
 // 0 = frontend/menu, 1 = on foot, 2 = in a vehicle, 3 = cutscene playing.

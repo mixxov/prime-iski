@@ -22,6 +22,7 @@
 #include "Shadows.h"
 #include "TempColModels.h"
 #include "WaterLevel.h"
+#include "Vehicle.h"
 #include "World.h"
 
 #define OBJECT_REPOSITION_OFFSET_Z 2.0f
@@ -65,6 +66,20 @@ CWorld::Initialise()
 void
 CWorld::Add(CEntity *ent)
 {
+	// BR models can report a wrong centre-of-mass height; keep newly spawned
+	// vehicles above the ground instead of letting them sink into it.
+	if (ent->IsVehicle()) {
+		CVehicle *veh = static_cast<CVehicle *>(ent);
+		CVector pos = veh->GetPosition();
+		bool found = false;
+		float ground = FindGroundZFor3DCoord(pos.x, pos.y, pos.z + 2.0f, &found);
+		if (found) {
+			float minZ = ground + veh->GetDistanceFromCentreOfMassToBaseOfModel() + 0.05f;
+			if (pos.z < minZ)
+				veh->SetPosition(pos.x, pos.y, minZ);
+		}
+	}
+
 	if(ent->IsVehicle() || ent->IsPed()) DMAudio.SetEntityStatus(((CPhysical *)ent)->m_audioEntityId, TRUE);
 
 	if(ent->bIsBIGBuilding)

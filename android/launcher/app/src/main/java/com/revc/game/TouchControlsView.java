@@ -51,6 +51,8 @@ public class TouchControlsView extends View {
     // {width, height, ARGB...}, or null while the engine is still booting.
     private static native int[] nativeDecodeBtx(String name);
     private static native void nativeEnterPassenger();
+    private static native boolean nativeHasVehicleNearby();
+    private static native void nativeToggleFlyMode();
 
     private static final int STICK_LEFT = 0;
     private static final int STICK_RIGHT = 1;
@@ -72,6 +74,7 @@ public class TouchControlsView extends View {
     private static final int BTN_DPAD_LEFT = 14;
     private static final int BTN_DPAD_RIGHT = 15;
     private static final int BTN_PASSENGER = 16; // BR: enter car as passenger
+    private static final int BTN_FLY = 17;       // fly mod toggle
 
     private static final long DOUBLE_TAP_MS = 350L;
     private static final long CROUCH_HOLD_MS = 320L;
@@ -94,6 +97,7 @@ public class TouchControlsView extends View {
         PointF knob = new PointF();
         int pointerId = -1;
         boolean visible = true;
+        long lastTouchMs; // hidden-until-touched joystick
 
         // Camera stick only: a "floating" look pad instead of a fixed-center
         // joystick -- a finger placed *anywhere* in a wide zone spawns the
@@ -158,6 +162,7 @@ public class TouchControlsView extends View {
             new Button(BTN_DPAD_LEFT, "←"),
             new Button(BTN_DPAD_RIGHT, "→"),
             new Button(BTN_PASSENGER, "ПАСС"),
+            new Button(BTN_FLY, "FLY"),
     };
 
     private int width, height;
@@ -257,6 +262,19 @@ public class TouchControlsView extends View {
                 invalidate();
             }
 
+            // Hide the driver/passenger buttons until a car is within reach.
+            try {
+                boolean near = nativeHasVehicleNearby();
+                if (near != vehicleNearby) {
+                    vehicleNearby = near;
+                    if (currentContext == CONTEXT_ON_FOOT) {
+                        layoutControls();
+                        invalidate();
+                    }
+                }
+            } catch (UnsatisfiedLinkError ignored) {
+            }
+
             // Double-hold of the movement stick (finger resting still) = duck.
             if (leftStick.pointerId != -1 && !crouchActive
                     && SystemClock.uptimeMillis() - stickLastMoveMs > CROUCH_HOLD_MS) {
@@ -287,6 +305,8 @@ public class TouchControlsView extends View {
     };
     private long stickLastMoveMs;
     private boolean crouchActive;
+    private boolean vehicleNearby;
+    private boolean flyMode;
 
     private Bitmap loadIcon(Context context, int resId) {
         return BitmapFactory.decodeResource(context.getResources(), resId);
@@ -339,7 +359,7 @@ public class TouchControlsView extends View {
         icNitro = brIcon("hud2_nitro", R.drawable.ic_accelerate);
         icCrouch = brIcon("hud_crouch", R.drawable.ic_run);
         icPassenger = brIcon("hud2_car", R.drawable.ic_enter_vehicle);
-        icMic = brIcon("hud2_micro_active", R.drawable.ic_phone);
+        icMic = brIcon("hud2_off_micro", R.drawable.ic_phone);
         icMenu = brIcon("btn_menu", R.drawable.ic_phone);
         brStickBg = brBitmap("hud2_move_bg");
         brStickKnob = brBitmap("hud2_move_stick");
@@ -431,7 +451,7 @@ public class TouchControlsView extends View {
         float baseRadius = Math.min(width, height) * 0.15f;
 
         leftStick.baseRadius = baseRadius;
-        leftStick.knobRadius = baseRadius * 0.45f;
+        leftStick.knobRadius = baseRadius * 0.27f;
         leftStick.center.set(areaLeft + margin + baseRadius, areaBottom - margin - baseRadius);
         applyStickCustomization(leftStick);
 
@@ -578,11 +598,13 @@ public class TouchControlsView extends View {
         // Enter as driver, and next to it as passenger.
         b(BTN_TRIANGLE).label = "ВОЙТИ";
         b(BTN_TRIANGLE).icon = icEnterVehicle;
-        placeCircle(BTN_TRIANGLE, runCx + runR * 0.12f, runCy - runR * 4.0f, runR * 0.82f);
-
         b(BTN_PASSENGER).label = "ПАСС";
         b(BTN_PASSENGER).icon = icPassenger;
-        placeCircle(BTN_PASSENGER, runCx - runR * 2.15f, runCy - runR * 3.7f, runR * 0.82f);
+        // Vehicle buttons only appear when there is a car close enough to enter.
+        if (vehicleNearby) {
+            placeCircle(BTN_TRIANGLE, runCx + runR * 0.12f, runCy - runR * 4.0f, runR * 0.82f);
+            placeCircle(BTN_PASSENGER, runCx - runR * 2.15f, runCy - runR * 3.7f, runR * 0.82f);
+        }
 
         // Microphone on the left, like the BR mobile HUD.
         b(BTN_L1).label = "МИКРО";
@@ -602,6 +624,11 @@ public class TouchControlsView extends View {
         placeCircle(BTN_START, areaRight - margin - menuR, areaTop + margin + menuR, menuR);
         b(BTN_START).label = "≡";
         b(BTN_START).icon = icMenu;
+
+        // Fly mod toggle, next to the menu button.
+        placeCircle(BTN_FLY, areaRight - margin - menuR * 3.1f,
+                areaTop + margin + menuR, menuR * 0.8f);
+        b(BTN_FLY).label = flyMode ? "ON" : "FLY";
     }
 
     private void layoutVehicle(float margin, float baseRadius) {
@@ -775,7 +802,9 @@ public class TouchControlsView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         ensureIcons();
-        if (leftStick.visible) drawStick(canvas, leftStick);
+        if (leftStick.visible && (leftStick.pointerId != -1
+                || SystemClock.uptimeMillis() - leftStick.lastTouchMs < 600))
+            drawStick(canvas, leftStick);
         if (rightStick.visible) drawStick(canvas, rightStick);
 
         for (Button btn : buttons) {
@@ -1133,6 +1162,14 @@ public class TouchControlsView extends View {
                 nativeEnterPassenger();
                 return;
             }
+            Button fly = b(BTN_FLY);
+            if (fly.visible && fly.hitRect.contains(x, y)) {
+                nativeToggleFlyMode();
+                flyMode = !flyMode;
+                fly.label = flyMode ? "ON" : "FLY";
+                invalidate();
+                return;
+            }
         }
 
         for (Button btn : buttons) {
@@ -1151,6 +1188,7 @@ public class TouchControlsView extends View {
         }
         if (leftStick.visible && leftStick.pointerId == -1 && within(leftStick, x, y)) {
             leftStick.pointerId = pointerId;
+            leftStick.lastTouchMs = SystemClock.uptimeMillis();
             stickLastMoveMs = SystemClock.uptimeMillis();
             updateStick(leftStick, x, y);
             return;

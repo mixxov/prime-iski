@@ -1502,6 +1502,17 @@ CPlayerPed::MovementDisabledBecauseOfTargeting(void)
 void
 CPlayerPed::PlayerControlZelda(CPad *padUsed)
 {
+	extern bool g_flyMode;
+	// Fly mod: no gravity, jump button climbs, duck button descends.
+	bAffectedByGravity = !g_flyMode;
+	if (g_flyMode) {
+		if (padUsed->JumpJustDown())
+			m_vecMoveSpeed.z = 0.75f;
+		if (padUsed->DuckJustDown())
+			m_vecMoveSpeed.z = -0.75f;
+		m_vecMoveSpeed.z *= 0.99f;
+	}
+
 	float smoothSprayRate = DoWeaponSmoothSpray();
 	float camOrientation = TheCamera.Orientation;
 	float leftRight = padUsed->GetPedWalkLeftRight();

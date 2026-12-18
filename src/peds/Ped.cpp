@@ -2442,15 +2442,11 @@ CPed::ProcessControl(void)
 					}
 				} else if ((CTimer::GetFrameCounter() + m_randomSeed % 256 + 3) & 7) {
 					if (IsPlayer() && m_nPedState != PED_JUMP && pad0->JumpJustDown()) {
-						int16 padWalkX = pad0->GetPedWalkLeftRight();
-						int16 padWalkY = pad0->GetPedWalkUpDown();
-						if (Abs(padWalkX) > 0.0f || Abs(padWalkY) > 0.0f) {
-							m_fRotationDest = CGeneral::GetRadianAngleBetweenPoints(0.0f, 0.0f, -padWalkX, padWalkY);
-							m_fRotationDest -= TheCamera.Orientation;
-							m_fRotationDest = CGeneral::LimitRadianAngle(m_fRotationDest);
-							m_fRotationCur = m_fRotationDest;
-							SetHeading(m_fRotationCur);
-						}
+						// BR mobile: jump is always forward, relative to the
+						// camera -- never sideways/backwards off the stick.
+						m_fRotationDest = CGeneral::LimitRadianAngle(-TheCamera.Orientation);
+						m_fRotationCur = m_fRotationDest;
+						SetHeading(m_fRotationCur);
 						SetJump();
 						m_nPedStateTimer = 0;
 						m_vecHitLastPos = GetPosition();
