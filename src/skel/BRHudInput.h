@@ -15,7 +15,12 @@ namespace br::hud {
 // 0xc20620 CPad::EndFixedUpdate was not called
 // 0xc206ac gameplay pad state must advance on a physics step
 // ---------------------------------------------------------------------------
-struct Vec2 { float x{}, y{}; };
+struct Vec2 {
+    float x;
+    float y;
+    Vec2() : x(0.0f), y(0.0f) {}
+    Vec2(float x_, float y_) : x(x_), y(y_) {}
+};
 
 enum class TouchButton : std::uint8_t {
     Move,
@@ -136,10 +141,13 @@ enum class HudElementId : std::uint32_t {
 };
 
 struct HudLayerButton {
-    HudElementId id{};
+    HudElementId id;
     std::string icon;
-    float opacity{1.0f};
-    bool visible{true};
+    float opacity;
+    bool visible;
+    HudLayerButton() : id(HudElementId::Health), opacity(1.0f), visible(true) {}
+    HudLayerButton(HudElementId id_, const std::string& icon_, float opacity_, bool visible_)
+        : id(id_), icon(icon_), opacity(opacity_), visible(visible_) {}
 };
 
 class HudModel {

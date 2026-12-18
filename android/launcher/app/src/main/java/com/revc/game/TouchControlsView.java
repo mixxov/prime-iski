@@ -46,6 +46,10 @@ public class TouchControlsView extends View {
     private static native void nativeSetRenderScale(int percent);
     private static native int nativeGetRenderScale();
 
+    // BR artwork straight from the mounted .btx/.bpc archives: returns
+    // {width, height, ARGB...}, or null while the engine is still booting.
+    private static native int[] nativeDecodeBtx(String name);
+
     private static final int STICK_LEFT = 0;
     private static final int STICK_RIGHT = 1;
 
@@ -249,35 +253,75 @@ public class TouchControlsView extends View {
         }
     };
 
-    // Custom artwork for the buttons that used to just show a Spanish word --
-    // each one is a complete button graphic (its own glossy circle/bezel),
-    // so it's drawn in place of our usual fillPaint+strokePaint circle and
-    // label, not on top of it (see onDraw). Loaded once here; buttons.icon
-    // just points at whichever of these applies for the current context.
-    private final Bitmap icRun, icJump, icShoot, icEnterVehicle, icExitVehicle,
-            icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn;
+    // Black Russia artwork (hud2_* decoded straight from the .btx archives).
+    // The native catalog is not mounted when the view is constructed, so
+    // ensureIcons() retries on every draw until decoding succeeds; anything
+    // missing falls back to the old PNG so the controls never go blank.
+    private Bitmap icRun, icJump, icShoot, icEnterVehicle, icExitVehicle,
+            icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn,
+            icNitro, icPunch, icCrouch, brStickBg, brStickKnob;
+    private boolean iconsLoaded;
+    private int iconProbeTick;
+    private Context viewContext;
 
     private Bitmap loadIcon(Context context, int resId) {
         return BitmapFactory.decodeResource(context.getResources(), resId);
     }
 
+    /** Decodes one BR texture; null until the native side has mounted the archives. */
+    private static Bitmap brBitmap(String name) {
+        try {
+            int[] px = nativeDecodeBtx(name);
+            if (px == null || px.length < 3) return null;
+            int w = px[0], h = px[1];
+            if (w <= 0 || h <= 0 || px.length < 2 + w * h) return null;
+            int[] argb = new int[w * h];
+            System.arraycopy(px, 2, argb, 0, w * h);
+            return Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private Bitmap brIcon(String name, int fallbackRes) {
+        Bitmap b = brBitmap(name);
+        return b != null ? b : loadIcon(viewContext, fallbackRes);
+    }
+
+    private void ensureIcons() {
+        if (iconsLoaded || viewContext == null) return;
+        // Cheap throttle: the archives stay unmounted until the engine boots,
+        // so don't hammer JNI every frame while that happens.
+        if ((++iconProbeTick & 31) != 0) return;
+        Bitmap probe = brBitmap("hud2_shoot");
+        if (probe == null) return; // BR archives not mounted yet
+        iconsLoaded = true;
+        icShoot = probe;
+        icRun = brIcon("hud2_sprint", R.drawable.ic_run);
+        icJump = loadIcon(viewContext, R.drawable.ic_jump);
+        icPunch = brIcon("hud2_punch", R.drawable.ic_shoot);
+        icEnterVehicle = brIcon("hud2_WidgetGetIn", R.drawable.ic_enter_vehicle);
+        icExitVehicle = brIcon("hud2_WidgetGetIn", R.drawable.ic_exit_vehicle);
+        icPhone = brIcon("hud_Cellphone", R.drawable.ic_phone);
+        icAim = brIcon("hud2_lockon", R.drawable.ic_aim);
+        icCamera = brIcon("hud2_cam_toggle", R.drawable.ic_camera);
+        icAccelerate = brIcon("hud2_accelerate", R.drawable.ic_accelerate);
+        icBrake = brIcon("hud2_brake", R.drawable.ic_brake);
+        icHandbrake = brIcon("hud2_handbrake", R.drawable.ic_handbrake);
+        icRadio = brIcon("hud2_radio_widget", R.drawable.ic_radio);
+        icHorn = brIcon("hud2_horn", R.drawable.ic_horn);
+        icNitro = brIcon("hud2_nitro", R.drawable.ic_accelerate);
+        icCrouch = brIcon("hud_crouch", R.drawable.ic_run);
+        brStickBg = brBitmap("hud2_move_bg");
+        brStickKnob = brBitmap("hud2_move_stick");
+        layoutControls();
+        invalidate();
+    }
+
     public TouchControlsView(Context context) {
         super(context);
         setWillNotDraw(false);
-
-        icRun = loadIcon(context, R.drawable.ic_run);
-        icJump = loadIcon(context, R.drawable.ic_jump);
-        icShoot = loadIcon(context, R.drawable.ic_shoot);
-        icEnterVehicle = loadIcon(context, R.drawable.ic_enter_vehicle);
-        icExitVehicle = loadIcon(context, R.drawable.ic_exit_vehicle);
-        icPhone = loadIcon(context, R.drawable.ic_phone);
-        icAim = loadIcon(context, R.drawable.ic_aim);
-        icCamera = loadIcon(context, R.drawable.ic_camera);
-        icAccelerate = loadIcon(context, R.drawable.ic_accelerate);
-        icBrake = loadIcon(context, R.drawable.ic_brake);
-        icHandbrake = loadIcon(context, R.drawable.ic_handbrake);
-        icRadio = loadIcon(context, R.drawable.ic_radio);
-        icHorn = loadIcon(context, R.drawable.ic_horn);
+        viewContext = context;
 
         layoutPrefs = context.getSharedPreferences("touch_controls_layout", Context.MODE_PRIVATE);
         renderScalePercent = RENDER_SCALE_UI_ENABLED ? layoutPrefs.getInt(PREF_RENDER_SCALE, RENDER_SCALE_MAX) : RENDER_SCALE_MAX;
@@ -736,6 +780,7 @@ public class TouchControlsView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        ensureIcons();
         if (leftStick.visible) drawStick(canvas, leftStick);
         if (rightStick.visible) drawStick(canvas, rightStick);
 
@@ -921,11 +966,31 @@ public class TouchControlsView extends View {
         // circle is just a hint of where to put your thumb.
         PointF base = (s.isLookPad && active) ? s.dragOrigin : s.center;
 
-        fillPaint.setAlpha(50);
-        canvas.drawCircle(base.x, base.y, s.baseRadius, fillPaint);
-        canvas.drawCircle(base.x, base.y, s.baseRadius, strokePaint);
-        fillPaint.setAlpha(active ? 150 : 90);
-        canvas.drawCircle(s.knob.x, s.knob.y, s.knobRadius, fillPaint);
+        // BR joystick art: hud2_move_bg (dark disc) + hud2_move_stick (knob).
+        if (brStickBg != null) {
+            float r = s.baseRadius * 1.05f;
+            iconSrcRect.set(0, 0, brStickBg.getWidth(), brStickBg.getHeight());
+            iconDstRect.set(base.x - r, base.y - r, base.x + r, base.y + r);
+            iconPaint.setAlpha(active ? 210 : 150);
+            canvas.drawBitmap(brStickBg, iconSrcRect, iconDstRect, iconPaint);
+            iconPaint.setAlpha(255);
+        } else {
+            fillPaint.setAlpha(50);
+            canvas.drawCircle(base.x, base.y, s.baseRadius, fillPaint);
+            canvas.drawCircle(base.x, base.y, s.baseRadius, strokePaint);
+        }
+
+        if (brStickKnob != null) {
+            float kr = s.knobRadius;
+            iconSrcRect.set(0, 0, brStickKnob.getWidth(), brStickKnob.getHeight());
+            iconDstRect.set(s.knob.x - kr, s.knob.y - kr, s.knob.x + kr, s.knob.y + kr);
+            iconPaint.setAlpha(active ? 235 : 170);
+            canvas.drawBitmap(brStickKnob, iconSrcRect, iconDstRect, iconPaint);
+            iconPaint.setAlpha(255);
+        } else {
+            fillPaint.setAlpha(active ? 150 : 90);
+            canvas.drawCircle(s.knob.x, s.knob.y, s.knobRadius, fillPaint);
+        }
     }
 
     @Override
