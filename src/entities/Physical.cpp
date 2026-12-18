@@ -531,7 +531,7 @@ CPhysical::ApplyGravity(void)
 	if (!bAffectedByGravity)
 		return;
 	extern bool g_flyMode;
-	if (g_flyMode && this == FindPlayerPed())
+	if (g_flyMode && this == static_cast<CPhysical *>(FindPlayerPed()))
 		return;
 #ifdef WALLCLIMB_CHEAT
 	if (gGravityCheat && this == FindPlayerVehicle()) {
