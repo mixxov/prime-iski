@@ -144,6 +144,7 @@ static const char *const ms_aGraphicsStrings[] = {
 	"PRGCARS",	// the density of the traffic
 	"PRGFCP",	// the far clip plane
 	"PRGPERF",	// the performance section
+	"PRGFLIM",	// the frame limiter
 };
 
 void
@@ -181,6 +182,7 @@ AddGraphicsStrings(void)
 		"Плотность трафика",	// Плотность трафика
 		"Дальность прорисовки",	// Дальность прорисовки
 		"Производительность",	// Производительность
+		"Ограничитель кадров",	// Ограничитель кадров
 	};
 
 	for(int i = 0; i < (int)(sizeof(ms_aGraphicsStrings) / sizeof(ms_aGraphicsStrings[0])) &&
@@ -347,12 +349,13 @@ void RestoreDefDisplay(int8 action) {
 	#endif
 	#ifdef GRAPHICS_MENU_OPTIONS // otherwise Frontend will handle those
 		FrontEndMenuManager.m_PrefsBrightness = 256;
-		FrontEndMenuManager.m_PrefsLOD = 1.2f;
-		CRenderer::ms_lodDistScale = 1.2f;
 		FrontEndMenuManager.m_PrefsShowSubtitles = false;
 		FrontEndMenuManager.m_PrefsShowLegends = true;
 		FrontEndMenuManager.m_PrefsRadarMode = 0;
 		FrontEndMenuManager.m_PrefsShowHud = true;
+		// The graphics settings of PRIME ROLEPLAY own the draw distance now,
+		// they have to be reset as well.
+		CGraphicsSettings::RestoreDefaults();
 		FrontEndMenuManager.SaveSettings();
 	#endif
 }
@@ -1005,6 +1008,10 @@ CMenuScreenCustom aScreens[] = {
 		MENUACTION_CFO_SELECT,	"PRGPEDS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_PED_DENSITY], "Graphics", "PedDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SELECT,	"PRGCARS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_CAR_DENSITY], "Graphics", "CarDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SELECT,	"PRGFCP", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FAR_CLIP], "Graphics", "FarClip", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SLIDER,	"PRGRIML", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_RIM_LIGHT_MULT], "Graphics", "RimLightMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SLIDER,	"PRGLMAPL", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_LIGHTMAP_MULT], "Graphics", "LightmapMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SLIDER,	"PRGGLOSL", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_GLOSS_MULT], "Graphics", "GlossMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGFLIM", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FRAME_LIMIT], "Graphics", "FrameLimit", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefPrimeGraphics) }, 320, 0, MENUALIGN_CENTER,
 		MENUACTION_GOBACK,		"FEDS_TB", {nil, SAVESLOT_NONE, MENUPAGE_NONE}, 320, 0, MENUALIGN_CENTER,
 	},
