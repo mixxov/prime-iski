@@ -62,42 +62,49 @@ struct Control {
 
 // The artwork, resolved lazily: the .btx archives are only mounted once the
 // engine has booted, so every lookup is retried until it succeeds.
+//
+// The BR artwork does not have one common shape: the round buttons are
+// 256x256, the wide plates (btn_up, btn_action, the chat button, ...) are
+// 512x256 and the menu button is 128x128. Stretching them into a square
+// would squash them, so the native size is kept here and the draw rect is
+// built from it.
 struct TexSlot {
 	const char *name;
 	RwTexture *tex;
+	int width, height;   // native size, 0 until the texture is loaded
 };
 
 TexSlot g_textures[] = {
-	{ "hud2_sprint",          nil },
-	{ "hud2_punch",           nil },
-	{ "hud2_WidgetGetIn",     nil },
-	{ "hud2_shoot",           nil },
-	{ "hud2_lockon",          nil },
-	{ "hud2_cam_toggle",      nil },
-	{ "hud2_accelerate",      nil },
-	{ "hud2_brake",           nil },
-	{ "hud2_handbrake",       nil },
-	{ "hud2_radio_widget",    nil },
-	{ "hud2_horn",            nil },
-	{ "hud2_nitro",           nil },
-	{ "hud2_car",             nil },
-	{ "hud2_off_micro",       nil },
-	{ "hud2_micro_active",    nil },
-	{ "btn_menu",             nil },
-	{ "btn_nrp_chat",         nil },
-	{ "btn_gray",             nil },
-	{ "btn_up",               nil },
-	{ "btn_down",             nil },
-	{ "btn_red",              nil },
-	{ "btn_action",           nil },
-	{ "hud2_arrow_left",      nil },
-	{ "hud2_arrow_right",     nil },
-	{ "ArcadeJoystick_Base",  nil },
-	{ "ArcadeJoystick_Knob",  nil },
-	{ "ArcadeJoystick_Knob_white", nil },
-	{ "hud2_move_bg",         nil },
-	{ "hud2_move_stick",      nil },
-	{ "hud2_move_pointer",    nil },
+	{ "hud2_sprint",          nil, 0, 0 },
+	{ "hud2_punch",           nil, 0, 0 },
+	{ "hud2_WidgetGetIn",     nil, 0, 0 },
+	{ "hud2_shoot",           nil, 0, 0 },
+	{ "hud2_lockon",          nil, 0, 0 },
+	{ "hud2_cam_toggle",      nil, 0, 0 },
+	{ "hud2_accelerate",      nil, 0, 0 },
+	{ "hud2_brake",           nil, 0, 0 },
+	{ "hud2_handbrake",       nil, 0, 0 },
+	{ "hud2_radio_widget",    nil, 0, 0 },
+	{ "hud2_horn",            nil, 0, 0 },
+	{ "hud2_nitro",           nil, 0, 0 },
+	{ "hud2_car",             nil, 0, 0 },
+	{ "hud2_off_micro",       nil, 0, 0 },
+	{ "hud2_micro_active",    nil, 0, 0 },
+	{ "btn_menu",             nil, 0, 0 },
+	{ "btn_nrp_chat",         nil, 0, 0 },
+	{ "btn_gray",             nil, 0, 0 },
+	{ "btn_up",               nil, 0, 0 },
+	{ "btn_down",             nil, 0, 0 },
+	{ "btn_red",              nil, 0, 0 },
+	{ "btn_action",           nil, 0, 0 },
+	{ "hud2_arrow_left",      nil, 0, 0 },
+	{ "hud2_arrow_right",     nil, 0, 0 },
+	{ "ArcadeJoystick_Base",  nil, 0, 0 },
+	{ "ArcadeJoystick_Knob",  nil, 0, 0 },
+	{ "ArcadeJoystick_Knob_white", nil, 0, 0 },
+	{ "hud2_move_bg",         nil, 0, 0 },
+	{ "hud2_move_stick",      nil, 0, 0 },
+	{ "hud2_move_pointer",    nil, 0, 0 },
 };
 
 RwTexture *Tex(const char *name)
@@ -113,6 +120,33 @@ RwTexture *Tex(const char *name)
 		return g_textures[i].tex;
 	}
 	return nil;
+}
+
+// The native size of an artwork. The wide BR plates are twice as wide as
+// they are tall, so the layout has to know the proportions before it can
+// place them without overlapping.
+//
+// The size is read from the .btx header rather than from the texture, so
+// it is known even before the artwork has been uploaded to the GPU.
+void TexSize(const char *name, int &width, int &height)
+{
+	width = height = 1;
+	for (unsigned i = 0; i < sizeof(g_textures) / sizeof(g_textures[0]); i++) {
+		if (strcmp(g_textures[i].name, name) != 0)
+			continue;
+		if (g_textures[i].width <= 0 || g_textures[i].height <= 0) {
+			int w = 0, h = 0;
+			if (br::GetBtxSize(name, w, h) && w > 0 && h > 0) {
+				g_textures[i].width = w;
+				g_textures[i].height = h;
+			}
+		}
+		if (g_textures[i].width > 0 && g_textures[i].height > 0) {
+			width = g_textures[i].width;
+			height = g_textures[i].height;
+		}
+		return;
+	}
 }
 
 // --- state --------------------------------------------------------------
@@ -233,6 +267,10 @@ Control *Ctrl(int id)
 
 // Places a control on the BR grid: columns are counted from the right edge
 // inwards, rows from the bottom up.
+//
+// BR's own numbers (see the CTouchInterface notes): the button size is the
+// full height of a row (H/11) and a column is a fifth of the screen wide
+// (W/5). The radius is half of that, and the icon sits inside the plate.
 void PlaceGrid(int id, int columnFromRight, int rowFromBottom, float radiusScale)
 {
 	Control *c = Ctrl(id);
@@ -243,14 +281,30 @@ void PlaceGrid(int id, int columnFromRight, int rowFromBottom, float radiusScale
 	c->visible = true;
 }
 
-void PlaceTop(int id, int fromRight, float radiusScale)
+// The half-width a control's artwork actually occupies: the wide BR plates
+// are twice as wide as they are tall.
+float HalfWidth(Control *c)
 {
-	Control *c = Ctrl(id);
-	if (!c) return;
-	c->radius = g_buttonRadius * radiusScale;
-	c->cx = g_areaRight - g_rowStep * (0.62f + (float)fromRight * 1.15f);
-	c->cy = g_areaTop + g_rowStep * 0.62f;
-	c->visible = true;
+	int tw = 1, th = 1;
+	if (c->icon)
+		TexSize(c->icon, tw, th);
+	return c->radius * (tw > th ? (float)tw / (float)th : 1.0f);
+}
+
+// Lays out the top strip from the right edge inwards, so the wide plates
+// and the square buttons do not overlap each other.
+void LayoutTopStrip(const int *ids, int count)
+{
+	float right = g_areaRight;
+	for (int i = 0; i < count; i++) {
+		Control *c = Ctrl(ids[i]);
+		if (!c) continue;
+		float half = HalfWidth(c);
+		c->cx = right - half;
+		c->cy = g_areaTop + g_rowStep * 0.62f;
+		c->visible = true;
+		right -= half * 2.0f + g_rowStep * 0.18f;
+	}
 }
 
 void PlaceCircle(int id, float cx, float cy, float radius)
@@ -276,6 +330,8 @@ void LayoutMenu()
 	float cy = (g_areaTop + g_areaBottom) * 0.5f;
 	float spread = g_rowStep * 1.15f;
 
+	// The wide BR arrow plates for the D-pad, the "Действие" plate for
+	// the action button and the round menu button in the middle.
 	PlaceCircle(BTN_DPAD_UP, cx, cy - spread, g_buttonRadius * 0.85f);
 	PlaceCircle(BTN_DPAD_DOWN, cx, cy + spread, g_buttonRadius * 0.85f);
 	PlaceCircle(BTN_DPAD_LEFT, cx - spread, cy, g_buttonRadius * 0.85f);
@@ -309,25 +365,31 @@ void LayoutOnFoot()
 	PlaceGrid(BTN_R1, 1, 3, 0.78f);          // aim
 	PlaceGrid(BTN_L1, 1, 4, 0.74f);          // radio / mic
 
-	PlaceTop(BTN_CHAT, 0, 0.78f);
-	PlaceTop(BTN_START, 1, 0.78f);
-	PlaceTop(BTN_SELECT, 2, 0.78f);
-	PlaceTop(BTN_FLY, 3, 0.7f);
-
 	SetIcon(BTN_CROSS, "hud2_sprint");
 	SetIcon(BTN_CIRCLE, "hud2_punch");
 	SetIcon(BTN_TRIANGLE, "hud2_WidgetGetIn");
 	SetIcon(BTN_PASSENGER, "hud2_car");
 	SetIcon(BTN_SQUARE, "hud2_shoot");
 	SetIcon(BTN_L3, "btn_gray");
-	SetIcon(BTN_L2, "btn_up");
-	SetIcon(BTN_R2, "btn_down");
+	SetIcon(BTN_L2, "hud2_lockon");
+	SetIcon(BTN_R2, "hud2_cam_toggle");
 	SetIcon(BTN_R1, "hud2_lockon");
 	SetIcon(BTN_L1, "hud2_off_micro");
 	SetIcon(BTN_CHAT, "btn_nrp_chat");
 	SetIcon(BTN_START, "btn_menu");
 	SetIcon(BTN_SELECT, "hud2_cam_toggle");
-	SetIcon(BTN_FLY, "btn_action");
+	SetIcon(BTN_FLY, "btn_red");
+
+	// The top strip: chat, menu, camera and the fly toggle. The artwork
+	// decides how wide each plate is, so the strip is laid out by width.
+	{
+		const int strip[] = { BTN_CHAT, BTN_START, BTN_SELECT, BTN_FLY };
+		Ctrl(BTN_CHAT)->radius = g_buttonRadius * 0.78f;
+		Ctrl(BTN_START)->radius = g_buttonRadius * 0.78f;
+		Ctrl(BTN_SELECT)->radius = g_buttonRadius * 0.78f;
+		Ctrl(BTN_FLY)->radius = g_buttonRadius * 0.7f;
+		LayoutTopStrip(strip, 4);
+	}
 
 	Ctrl(BTN_PASSENGER)->visible = g_vehicleNearby;
 }
@@ -346,11 +408,6 @@ void LayoutVehicle()
 	PlaceGrid(BTN_CIRCLE, 1, 3, 0.78f);      // shoot
 	PlaceGrid(BTN_R3, 1, 4, 0.74f);          // look behind
 
-	PlaceTop(BTN_CHAT, 0, 0.78f);
-	PlaceTop(BTN_START, 1, 0.78f);
-	PlaceTop(BTN_SELECT, 2, 0.78f);
-	PlaceTop(BTN_FLY, 3, 0.7f);
-
 	SetIcon(BTN_CROSS, "hud2_accelerate");
 	SetIcon(BTN_SQUARE, "hud2_brake");
 	SetIcon(BTN_R1, "hud2_handbrake");
@@ -364,7 +421,17 @@ void LayoutVehicle()
 	SetIcon(BTN_CHAT, "btn_nrp_chat");
 	SetIcon(BTN_START, "btn_menu");
 	SetIcon(BTN_SELECT, "hud2_cam_toggle");
-	SetIcon(BTN_FLY, "btn_action");
+	SetIcon(BTN_FLY, "btn_red");
+
+	// The top strip: chat, menu, camera and the fly toggle.
+	{
+		const int strip[] = { BTN_CHAT, BTN_START, BTN_SELECT, BTN_FLY };
+		Ctrl(BTN_CHAT)->radius = g_buttonRadius * 0.78f;
+		Ctrl(BTN_START)->radius = g_buttonRadius * 0.78f;
+		Ctrl(BTN_SELECT)->radius = g_buttonRadius * 0.78f;
+		Ctrl(BTN_FLY)->radius = g_buttonRadius * 0.7f;
+		LayoutTopStrip(strip, 4);
+	}
 }
 
 void Layout(int context)
@@ -484,8 +551,13 @@ void TouchControlsRender::OnPointer(const Pointer &inp)
 			Control *c = &g_controls[i];
 			if (c->pointer != p.id || !c->visible)
 				continue;
-			float rr = c->radius * 1.6f;
-			if (Dist2(p.x, p.y, c->cx, c->cy) > rr * rr) {
+			// The finger has to leave the plate (and its slop margin) for
+			// the button to be let go.
+			float halfW = HalfWidth(c) * 1.6f;
+			float halfH = c->radius * 1.6f;
+			float dx = (p.x - c->cx) / halfW;
+			float dy = (p.y - c->cy) / halfH;
+			if (dx * dx + dy * dy > 1.0f) {
 				c->pressed = StickyPressed(c->id);
 				c->pointer = -1;
 				TouchControlsSetButton(c->id, false);
@@ -519,13 +591,20 @@ void TouchControlsRender::OnPointer(const Pointer &inp)
 			Control *c = &g_controls[i];
 			if (!c->visible || c->pointer != -1)
 				continue;
-			float rr = c->radius + Slop();
-			float d2 = Dist2(p.x, p.y, c->cx, c->cy);
-			if (d2 > rr * rr)
+			// The wide BR plates are twice as wide as they are tall, so
+			// their touch area is an ellipse, not a circle.
+			float halfW = HalfWidth(c) + Slop();
+			float halfH = c->radius + Slop();
+			float dx = (p.x - c->cx) / halfW;
+			float dy = (p.y - c->cy) / halfH;
+			float d2 = dx * dx + dy * dy;
+			if (d2 > 1.0f)
 				continue;
-			if (!best || d2 < bestDist) {
+			// The nearest control wins, like BR's own arbitration.
+			float dist = Dist2(p.x, p.y, c->cx, c->cy);
+			if (!best || dist < bestDist) {
 				best = c;
-				bestDist = d2;
+				bestDist = dist;
 			}
 		}
 		if (best) {
@@ -691,7 +770,7 @@ void TouchControlsRender::OnLayoutChanged(int width, int height, int safeLeft, i
 
 	g_rowStep = (g_areaBottom - g_areaTop) / BR_ROW_STEPS;
 	g_colStep = (g_areaRight - g_areaLeft) / BR_COL_STEPS;
-	g_buttonRadius = g_rowStep * 0.42f;
+	g_buttonRadius = g_rowStep * 0.5f;
 }
 
 bool TouchControlsRender::IsActive()
@@ -760,7 +839,7 @@ void TouchControlsRender::Draw(int context)
 			g_areaBottom = areaBottom;
 			g_rowStep = (g_areaBottom - g_areaTop) / BR_ROW_STEPS;
 			g_colStep = (g_areaRight - g_areaLeft) / BR_COL_STEPS;
-			g_buttonRadius = g_rowStep * 0.42f;
+			g_buttonRadius = g_rowStep * 0.5f;
 			Layout(context);
 		}
 	}
@@ -782,9 +861,21 @@ void TouchControlsRender::Draw(int context)
 
 		RwTexture *tex = c->icon ? Tex(c->icon) : nil;
 		if (tex) {
+			// Keep the artwork's own proportions: the wide BR plates
+			// (btn_up, btn_action, the chat button, ...) are twice as
+			// wide as they are tall, and squashing them into a square
+			// would make them look wrong.
+			int tw = 1, th = 1;
+			TexSize(c->icon, tw, th);
+			float halfW = r, halfH = r;
+			if (tw > th) {
+				halfW = r * ((float)tw / (float)th);
+			} else if (th > tw) {
+				halfH = r * ((float)th / (float)tw);
+			}
 			CRGBA col(255, 255, 255, c->pressed ? 255 : 210);
 			sprite.m_pTexture = tex;
-			sprite.Draw(CRect(cx - r, cy - r, cx + r, cy + r), col);
+			sprite.Draw(CRect(cx - halfW, cy - halfH, cx + halfW, cy + halfH), col);
 			sprite.m_pTexture = nil;
 		} else {
 			// Plain plate (the fly toggle and the menu d-pad).

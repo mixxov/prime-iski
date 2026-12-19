@@ -112,6 +112,25 @@ RwTexture *LoadBtxAsTexture(const char *name)
 	return tex;
 }
 
+bool GetBtxSize(const char *name, int &width, int &height)
+{
+	width = height = 0;
+	if (!name || !*name)
+		return false;
+	std::string stem(name);
+	if (stem.size() > 4 && ZipNormalizeName(name).compare(stem.size() - 4, 4, ".btx") == 0)
+		stem.resize(stem.size() - 4);
+	std::vector<uint8_t> raw;
+	if (!GetCatalog().Read((stem + ".btx").c_str(), raw))
+		return false;
+	BtxInfo info;
+	if (!ParseBtxHeader(raw.data(), raw.size(), &info))
+		return false;
+	width = info.width;
+	height = info.height;
+	return true;
+}
+
 static RwTexture *ReadTexture(const char *name, const char *mask)
 {
 	if (RwTexture *tex = LoadBtxAsTexture(name))
