@@ -1,0 +1,4 @@
+[submodule "vendor/librw"]
+	path = vendor/librw
+	url = https://github.com/mrxenginner/librw.git
+	branch = master
