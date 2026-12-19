@@ -62,6 +62,11 @@ bool LoadINISettings();
 void SaveINISettings();
 void LoadINIControllerSettings();
 void SaveINIControllerSettings();
+
+// The position the developer asked for in the ini file. It is used to look
+// at a certain part of the world without having to walk there first.
+void LoadDeveloperPosition();
+bool TeleportPlayerToDeveloperPosition();
 #endif
 
 #ifdef NEW_RENDERER

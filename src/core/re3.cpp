@@ -501,6 +501,56 @@ void SaveINIControllerSettings()
 	GetIniFile().write(cfg);
 }
 
+// The position the developer asked for in the ini file.
+//
+// The section is called "Developer" and has the keys "StartX" and "StartY".
+// When they are there, the player is moved to that spot when the game
+// starts. This is how the world of Black Russia is looked at without having
+// to walk there first.
+static float ms_fDeveloperStartX = 0.0f;
+static float ms_fDeveloperStartY = 0.0f;
+static bool ms_bHasDeveloperPosition = false;
+
+void
+LoadDeveloperPosition()
+{
+	ms_bHasDeveloperPosition = false;
+
+	int32 x = 0;
+	int32 y = 0;
+	if(!ReadIniIfExists("Developer", "StartX", &x))
+		return;
+	if(!ReadIniIfExists("Developer", "StartY", &y))
+		return;
+
+	ms_fDeveloperStartX = (float)x;
+	ms_fDeveloperStartY = (float)y;
+	ms_bHasDeveloperPosition = true;
+
+	__android_log_print(ANDROID_LOG_INFO, "BRWORLD", "developer position: x=%f y=%f",
+		(double)ms_fDeveloperStartX, (double)ms_fDeveloperStartY);
+}
+
+bool
+TeleportPlayerToDeveloperPosition()
+{
+	if(!ms_bHasDeveloperPosition)
+		return false;
+
+	CPlayerPed *player = FindPlayerPed();
+	if(player == nil)
+		return false;
+
+	bool found = false;
+	float z = CWorld::FindGroundZFor3DCoord(ms_fDeveloperStartX, ms_fDeveloperStartY, 30.0f, &found);
+	if(!found)
+		return false;
+
+	player->Teleport(CVector(ms_fDeveloperStartX, ms_fDeveloperStartY, z + 1.1f));
+	TheCamera.Fade(0.5f, FADE_IN);
+	return true;
+}
+
 bool LoadINISettings()
 {
 	if (!GetIniFile().read(cfg))
@@ -615,6 +665,9 @@ bool LoadINISettings()
 	// options loop above, they have to be applied now.
 	CGraphicsSettings::Apply();
 #endif
+
+	// The position the developer asked for.
+	LoadDeveloperPosition();
 
 	return true;
 }

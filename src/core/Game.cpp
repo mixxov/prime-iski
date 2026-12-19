@@ -604,6 +604,10 @@ bool CGame::Initialise(const char* datFile)
 				FindPlayerPed()->Teleport(CVector(493.5f, 703.1f, z + 1.1f));
 				TheCamera.Fade(0.5f, FADE_IN);
 			}
+#ifdef LOAD_INI_SETTINGS
+			// The developer can ask for a different place to start at.
+			TeleportPlayerToDeveloperPosition();
+#endif
 // Admiral spawn enabled for #35-diag: log m_handlingId/pHandling before the ctor.
 #if 1
 			// Load admiral.mod from the BR cache and spawn it next to the player.
