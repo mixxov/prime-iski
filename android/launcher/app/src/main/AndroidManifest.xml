@@ -81,13 +81,16 @@
         android:theme="@style/Theme.ReVC"
         tools:targetApi="31">
 
+        <!-- MainActivity is the Android Studio template stub, kept only as a
+             debug entry point. It carries no LAUNCHER category: the launcher
+             icon must open GameActivity (the actual game), otherwise the
+             system picks whichever activity it finds first and the player
+             lands on an empty screen. -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
