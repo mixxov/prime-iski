@@ -17,6 +17,8 @@
 #include "PlayerInfo.h"
 #include "Timer.h"
 #include "skeleton.h"
+// The bridge to the engine's virtual gamepad (src/skel/android).
+#include "TouchControlsBridge.h"
 
 namespace {
 
@@ -188,15 +190,7 @@ void RecomputeScale()
 int64_t g_lastStickDown = 0;
 bool g_crouchActive = false;
 
-// The engine's virtual pad, filled in by TouchControls.cpp.
-extern void TouchControlsSetAxes(float lx, float ly, float rx, float ry);
-extern void TouchControlsSetButton(int button, bool pressed);
-extern void TouchControlsSetMenuMouse(float x, float y, bool down);
-extern void TouchControlsEnterPassenger();
-extern void TouchControlsToggleFlyMode();
-extern bool TouchControlsGetFlyMode();
-extern bool TouchControlsHasVehicleNearby();
-extern void TouchControlsSkipCutscene();
+// The engine's virtual pad is declared at file scope above.
 
 void Layout(int context);
 

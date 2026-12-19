@@ -14,6 +14,7 @@
 #include "AndroidMain.h"
 #include "TouchControls.h"
 #include "TouchControlsRender.h"
+#include "TouchControlsBridge.h"
 #include "Frontend.h"
 #include "PlayerPed.h"
 #include "PlayerInfo.h"
@@ -49,13 +50,6 @@ enum {
 };
 
 // --- the bridge the native renderer uses to drive the virtual pad --------
-
-// These are called by TouchControlsRender.cpp (the native control code).
-void TouchControlsEnterPassenger();
-void TouchControlsToggleFlyMode();
-bool TouchControlsGetFlyMode();
-bool TouchControlsHasVehicleNearby();
-void TouchControlsSkipCutscene();
 
 void TouchControlsSetAxes(float lx, float ly, float rx, float ry)
 {
