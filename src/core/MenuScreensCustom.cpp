@@ -138,8 +138,8 @@ static const char *const ms_aGraphicsStrings[] = {
 	"PRGSHIN",	// the shininess of the vehicles
 	"PRGSPEC",	// the specularity of the vehicles
 	"PRGRIML",	// the strength of the rim light
-	"PRGLMAPL",// the strength of the lightmaps
-	"PRGGLOSL",// the strength of the gloss
+	"PRGLMPL",	// the strength of the lightmaps
+	"PRGGLOS",	// the strength of the gloss
 	"PRGPEDS",	// the density of the pedestrians
 	"PRGCARS",	// the density of the traffic
 	"PRGFCP",	// the far clip plane
@@ -1009,8 +1009,8 @@ CMenuScreenCustom aScreens[] = {
 		MENUACTION_CFO_SELECT,	"PRGCARS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_CAR_DENSITY], "Graphics", "CarDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SELECT,	"PRGFCP", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FAR_CLIP], "Graphics", "FarClip", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SLIDER,	"PRGRIML", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_RIM_LIGHT_MULT], "Graphics", "RimLightMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
-		MENUACTION_CFO_SLIDER,	"PRGLMAPL", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_LIGHTMAP_MULT], "Graphics", "LightmapMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
-		MENUACTION_CFO_SLIDER,	"PRGGLOSL", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_GLOSS_MULT], "Graphics", "GlossMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SLIDER,	"PRGLMPL", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_LIGHTMAP_MULT], "Graphics", "LightmapMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SLIDER,	"PRGGLOS", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_GLOSS_MULT], "Graphics", "GlossMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SELECT,	"PRGFLIM", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FRAME_LIMIT], "Graphics", "FrameLimit", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefPrimeGraphics) }, 320, 0, MENUALIGN_CENTER,
 		MENUACTION_GOBACK,		"FEDS_TB", {nil, SAVESLOT_NONE, MENUPAGE_NONE}, 320, 0, MENUALIGN_CENTER,
