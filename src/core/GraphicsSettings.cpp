@@ -76,14 +76,30 @@ static const int8 ms_aAdvancedOptions[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] =
 };
 
 // The numbers of the advanced mode.
+//
+// The indices of the array are the ones of eGraphicsOption:
+//	ANTIALIASING, DRAW_DISTANCE, SHADOWS, CORONAS, REFLECTIONS, MOTION_BLUR,
+//	COLOUR_FILTER, RIM_LIGHT, LIGHTMAPS, ROAD_GLOSS, VEHICLE_PIPELINE,
+//	VEHICLE_SHININESS, VEHICLE_SPECULARITY, RIM_LIGHT_MULT, LIGHTMAP_MULT,
+//	GLOSS_MULT, FRAME_LIMIT
 static const float ms_aAdvancedFloats[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] = {
-	0.0f, 0.0f,
+	0.0f,	// antialiasing
+	0.0f,	// draw distance
+	0.0f,	// shadows
+	0.0f,	// coronas
+	0.0f,	// reflections
+	0.0f,	// motion blur
+	0.0f,	// colour filter
+	0.0f,	// rim light
+	0.0f,	// lightmaps
+	0.0f,	// road gloss
+	0.0f,	// vehicle pipeline
 	0.75f,	// vehicle shininess
 	0.5f,	// vehicle specularity
 	1.0f,	// rim light multiplier
 	1.0f,	// lightmap multiplier
 	1.0f,	// gloss multiplier
-	0.0f,
+	0.0f,	// frame limit
 };
 
 bool

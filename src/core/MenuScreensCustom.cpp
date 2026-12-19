@@ -116,6 +116,7 @@ const char *off_on[] = { "FEM_OFF", "FEM_ON" };
 // they are available in every language.
 static const char *const ms_aGraphicsStrings[] = {
 	"PRIMGFX",	// the title of the screen
+	"FET_GFX",	// the entry of the settings screen
 	"PRGMODE",	// the graphics mode
 	"PRGSIMP",	// the simple mode
 	"PRGADV",	// the advanced mode
@@ -148,8 +149,9 @@ AddGraphicsStrings(void)
 	// charset of the font.
 	static const char *const texts[] = {
 		"Настройки графики",	// Настройки графики
+		"Настройки графики",	// Настройки графики
 		"Режим графики",	// Режим графики
-		"Простой",	// Отс��очный
+		"Простой",	// Простой
 		"Расширенный",	// Расширенный
 		"Дальность отрисовки",	// Дальность отрисовки
 		"Низкая",	// Низкая
