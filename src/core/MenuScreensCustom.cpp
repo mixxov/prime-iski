@@ -334,6 +334,12 @@ void PrimeGraphicsGoBack() {
 	FrontEndMenuManager.SaveSettings();
 }
 
+// The performance screen was left, the settings are saved like the ones of
+// the graphics screen.
+void PrimePerformanceGoBack() {
+	FrontEndMenuManager.SaveSettings();
+}
+
 void RestoreDefDisplay(int8 action) {
 	if (action != FEOPTION_ACTION_SELECT)
 		return;
@@ -984,6 +990,7 @@ CMenuScreenCustom aScreens[] = {
 #endif
 		// re3.cpp inserts here pipeline selectors if neo/neo.txd exists and EXTENDED_PIPELINES defined
 		MENUACTION_CHANGEMENU,	"PRIMGFX", { nil, SAVESLOT_NONE, MENUPAGE_PRIME_GRAPHICS }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CHANGEMENU,	"PRGPERF", { nil, SAVESLOT_NONE, MENUPAGE_PRIME_PERFORMANCE }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefGraphics) }, 320, 0, MENUALIGN_CENTER,
 		MENUACTION_GOBACK,		"FEDS_TB", {nil, SAVESLOT_NONE, MENUPAGE_NONE}, 320, 0, MENUALIGN_CENTER,
 	},
@@ -1005,15 +1012,23 @@ CMenuScreenCustom aScreens[] = {
 		MENUACTION_CFO_SELECT,	"PRGPIPE", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_PIPELINE], "Graphics", "VehiclePipeline", primeGraphicsPipelineNames, ARRAY_SIZE(primeGraphicsPipelineNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SLIDER,	"PRGSHIN", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_SHININESS], "Graphics", "VehicleShininess", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SLIDER,	"PRGSPEC", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_SPECULARITY], "Graphics", "VehicleSpecularity", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
-		MENUACTION_CFO_SELECT,	"PRGPEDS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_PED_DENSITY], "Graphics", "PedDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
-		MENUACTION_CFO_SELECT,	"PRGCARS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_CAR_DENSITY], "Graphics", "CarDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
-		MENUACTION_CFO_SELECT,	"PRGFCP", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FAR_CLIP], "Graphics", "FarClip", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SLIDER,	"PRGRIML", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_RIM_LIGHT_MULT], "Graphics", "RimLightMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SLIDER,	"PRGLMPL", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_LIGHTMAP_MULT], "Graphics", "LightmapMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SLIDER,	"PRGGLOS", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_GLOSS_MULT], "Graphics", "GlossMult", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
-		MENUACTION_CFO_SELECT,	"PRGFLIM", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FRAME_LIMIT], "Graphics", "FrameLimit", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefPrimeGraphics) }, 320, 0, MENUALIGN_CENTER,
 		MENUACTION_GOBACK,		"FEDS_TB", {nil, SAVESLOT_NONE, MENUPAGE_NONE}, 320, 0, MENUALIGN_CENTER,
+	},
+
+	// MENUPAGE_PRIME_PERFORMANCE
+	// How much work the phone has to do. These options do not change how the
+	// game looks, they change how fast it runs.
+	{ "PRGPERF", MENUPAGE_PRIME_GRAPHICS, new CCustomScreenLayout({40, 78, 25, true, true}), PrimePerformanceGoBack,
+		MENUACTION_CFO_SELECT,	"PRGPEDS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_PED_DENSITY], "Graphics", "PedDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGCARS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_CAR_DENSITY], "Graphics", "CarDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGFCP", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FAR_CLIP], "Graphics", "FarClip", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGFLIM", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FRAME_LIMIT], "Graphics", "FrameLimit", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefPrimeGraphics) }, 320, 0, MENUALIGN_CENTER,
+		MENUACTION_GOBACK,		"FEDS_TB", {nil, SAVESLOT_NONE, MENUPAGE_PRIME_GRAPHICS}, 320, 0, MENUALIGN_CENTER,
 	},
 #endif
 

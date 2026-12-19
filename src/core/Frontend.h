@@ -229,6 +229,9 @@ enum eMenuScreen
 	// The new graphics settings of PRIME ROLEPLAY: the graphics mode and
 	// the individual options of the advanced mode.
 	MENUPAGE_PRIME_GRAPHICS,
+	// The performance settings of PRIME ROLEPLAY: how much work the phone
+	// has to do. They are separate from the look of the game.
+	MENUPAGE_PRIME_PERFORMANCE,
 #endif
 #ifdef DETECT_JOYSTICK_MENU
 	MENUPAGE_DETECT_JOYSTICK,
