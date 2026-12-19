@@ -1235,14 +1235,6 @@ bool gbRenderVehicles = true;
 bool gbRenderWorld0 = true;
 bool gbRenderWorld1 = true;
 bool gbRenderWorld2 = true;
-#endif
-
-// These are controlled by the graphics settings. The shadows and the
-// coronas are the most expensive effects of the game, so they are the
-// first ones to go when the simple graphics mode is used.
-bool gbDrawShadows = true;
-bool gbRenderCoronas = true;
-bool gbRenderReflections = true;
 
 void
 MattRenderScene(void)
@@ -1374,6 +1366,13 @@ if(gbRenderFadingInEntities)
 	POP_RENDERGROUP();
 }
 #endif
+
+// These are controlled by the graphics settings. The shadows and the
+// coronas are the most expensive effects of the game, so they are the
+// first ones to go when the simple graphics mode is used.
+bool gbDrawShadows = true;
+bool gbRenderCoronas = true;
+bool gbRenderReflections = true;
 
 void
 RenderScene(void)
