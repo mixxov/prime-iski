@@ -29,53 +29,61 @@ float CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_NUM_OPTIONS
 // used, the cars and the roads are shiny, the world reflects the sun, the
 // draw distance is long and the post processing adds motion blur and a
 // colour filter.
-struct sModePreset
-{
-	int8 aOptions[GRAPHICS_NUM_OPTIONS];
-	float aFloatOptions[GRAPHICS_NUM_OPTIONS];
+
+// The options that are not numbers.
+static const int8 ms_aSimpleOptions[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] = {
+	// ANTIALIASING, DRAW_DISTANCE, SHADOWS, CORONAS, REFLECTIONS,
+	// MOTION_BLUR, COLOUR_FILTER, RIM_LIGHT, LIGHTMAPS, ROAD_GLOSS,
+	// VEHICLE_PIPELINE, VEHICLE_SHININESS, VEHICLE_SPECULARITY,
+	// RIM_LIGHT_MULT, LIGHTMAP_MULT, GLOSS_MULT, FRAME_LIMIT
+	0,	// no antialiasing
+	0,	// short draw distance
+	1,	// shadows on, they are cheap
+	0,	// no coronas
+	0,	// no reflections
+	0,	// no motion blur
+	0,	// no colour filter
+	0,	// no rim light
+	0,	// no lightmaps
+	0,	// no road gloss
+	0,	// the classic vehicle pipeline
+	0,	// vehicle shininess
+	0,	// vehicle specularity
+	0,	// rim light multiplier
+	0,	// lightmap multiplier
+	0,	// gloss multiplier
+	1,	// the frame limiter is on
 };
 
-static const sModePreset ms_aModePresets[2] = {
-	// GRAPHICS_MODE_SIMPLE
-	{
-		// ANTIALIASING, DRAW_DISTANCE, SHADOWS, CORONAS, REFLECTIONS,
-		// MOTION_BLUR, COLOUR_FILTER, RIM_LIGHT, LIGHTMAPS, ROAD_GLOSS,
-		// VEHICLE_PIPELINE, VEHICLE_SHININESS, VEHICLE_SPECULARITY,
-		// RIM_LIGHT_MULT, LIGHTMAP_MULT, GLOSS_MULT, FRAME_LIMIT
-		0,	// no antialiasing
-		0,	// short draw distance
-		1,	// shadows on, they are cheap
-		0,	// no coronas
-		0,	// no reflections
-		0,	// no motion blur
-		0,	// no colour filter
-		0,	// no rim light
-		0,	// no lightmaps
-		0,	// no road gloss
-		0,	// the classic vehicle pipeline
-		0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-		1,	// the frame limiter is on
-	},
-	// GRAPHICS_MODE_ADVANCED
-	{
-		0,	// no antialiasing, it is not supported on the phone
-		2,	// long draw distance
-		1,	// shadows on
-		1,	// coronas on
-		1,	// reflections on
-		1,	// motion blur on
-		1,	// colour filter on
-		1,	// rim light on
-		1,	// lightmaps on
-		1,	// road gloss on
-		1,	// the Neo vehicle pipeline
-		0.75f,	// vehicle shininess
-		0.5f,	// vehicle specularity
-		1.0f,	// rim light multiplier
-		1.0f,	// lightmap multiplier
-		1.0f,	// gloss multiplier
-		0,	// no frame limiter, the advanced mode wants the fps
-	},
+static const int8 ms_aAdvancedOptions[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] = {
+	0,	// no antialiasing, it is not supported on the phone
+	2,	// long draw distance
+	1,	// shadows on
+	1,	// coronas on
+	1,	// reflections on
+	1,	// motion blur on
+	1,	// colour filter on
+	1,	// rim light on
+	1,	// lightmaps on
+	1,	// road gloss on
+	1,	// the Neo vehicle pipeline
+	0,	// vehicle shininess
+	0,	// vehicle specularity
+	0,	// rim light multiplier
+	0,	// lightmap multiplier
+	0,	// gloss multiplier
+	0,	// no frame limiter, the advanced mode wants the fps
+};
+
+// The numbers of the advanced mode.
+static const float ms_aAdvancedFloats[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] = {
+	0.0f, 0.0f,
+	0.75f,	// vehicle shininess
+	0.5f,	// vehicle specularity
+	1.0f,	// rim light multiplier
+	1.0f,	// lightmap multiplier
+	1.0f,	// gloss multiplier
+	0.0f,
 };
 
 bool
@@ -92,10 +100,15 @@ CGraphicsSettings::SetMode(int8 mode)
 
 	m_nGraphicsMode = mode;
 
-	const sModePreset &preset = ms_aModePresets[mode];
+	const int8 *options = mode == GRAPHICS_MODE_ADVANCED ? ms_aAdvancedOptions : ms_aSimpleOptions;
 	for(int i = 0; i < GRAPHICS_NUM_OPTIONS; i++) {
-		m_aOptions[i] = preset.aOptions[i];
-		m_aFloatOptions[i] = preset.aFloatOptions[i];
+		m_aOptions[i] = options[i];
+		m_aFloatOptions[i] = 0.0f;
+	}
+
+	if(mode == GRAPHICS_MODE_ADVANCED) {
+		for(int i = 0; i < GRAPHICS_NUM_OPTIONS; i++)
+			m_aFloatOptions[i] = ms_aAdvancedFloats[i];
 	}
 
 	Apply();
