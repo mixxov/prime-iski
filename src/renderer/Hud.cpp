@@ -6,6 +6,7 @@
 #include "Darkel.h"
 #include "Hud.h"
 #include "BRHud.h"
+#include "BRChat.h"
 #include "br_texture.h"
 #include "Messages.h"
 #include "Frontend.h"
@@ -669,6 +670,9 @@ void CHud::Draw()
 
 		// Black Russia HUD artwork on top of the classic counters.
 		brhud::DrawOverlay(playerPed, FrontEndMenuManager.m_PrefsShowHud != 0);
+
+		// BR chat overlay (always visible, even with the classic HUD off).
+		brchat::Draw();
 
 		static int32 nMediaLevelCounter = 0;
 		if (CStats::ShowChaseStatOnScreen != 0) {

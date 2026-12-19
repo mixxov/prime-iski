@@ -75,15 +75,27 @@ public class TouchControlsView extends View {
     private static final int BTN_DPAD_RIGHT = 15;
     private static final int BTN_PASSENGER = 16; // BR: enter car as passenger
     private static final int BTN_FLY = 17;       // fly mod toggle
+    private static final int BTN_CHAT = 18;      // BR: open the chat input
 
     private static final long DOUBLE_TAP_MS = 350L;
     private static final long CROUCH_HOLD_MS = 320L;
-    private static final int LAYOUT_VERSION = 3; // bump when the BR layout changes
+    private static final int LAYOUT_VERSION = 4; // bump when the BR layout changes
 
     private static final int CONTEXT_MENU = 0;
     private static final int CONTEXT_ON_FOOT = 1;
     private static final int CONTEXT_VEHICLE = 2;
     private static final int CONTEXT_CUTSCENE = 3;
+
+    /** Notified when the player taps the chat button. */
+    public interface ChatListener {
+        void onChatRequested();
+    }
+
+    private ChatListener chatListener;
+
+    public void setChatListener(ChatListener listener) {
+        this.chatListener = listener;
+    }
 
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -164,6 +176,7 @@ public class TouchControlsView extends View {
             new Button(BTN_DPAD_RIGHT, "→"),
             new Button(BTN_PASSENGER, "ПАСС"),
             new Button(BTN_FLY, "FLY"),
+            new Button(BTN_CHAT, "ЧАТ"),
     };
 
     private int width, height;
@@ -292,7 +305,7 @@ public class TouchControlsView extends View {
     // missing falls back to the old PNG so the controls never go blank.
     private Bitmap icRun, icJump, icShoot, icEnterVehicle, icExitVehicle,
             icPhone, icAim, icCamera, icAccelerate, icBrake, icHandbrake, icRadio, icHorn,
-            icNitro, icPunch, icCrouch, icPassenger, icMic, icMenu, brStickBg, brStickKnob;
+            icNitro, icPunch, icCrouch, icPassenger, icMic, icMenu, icChat, brStickBg, brStickKnob;
     private boolean iconsLoaded;
     private int iconProbeTick;
     private Context viewContext;
@@ -362,6 +375,9 @@ public class TouchControlsView extends View {
         icPassenger = brIcon("hud2_car", R.drawable.ic_enter_vehicle);
         icMic = brIcon("hud2_off_micro", R.drawable.ic_phone);
         icMenu = brIcon("btn_menu", R.drawable.ic_phone);
+        // BR's own chat button art (btn_nrp_chat.btx) lives in the mobile
+        // texture atlas.
+        icChat = brIcon("btn_nrp_chat", R.drawable.ic_chat);
         brStickBg = brBitmap("hud2_move_bg");
         brStickKnob = brBitmap("hud2_move_stick");
         layoutControls();
@@ -634,6 +650,13 @@ public class TouchControlsView extends View {
         placeCircle(BTN_FLY, areaRight - margin - menuR * 3.1f,
                 areaTop + margin + menuR, menuR * 0.8f);
         b(BTN_FLY).label = flyMode ? "ON" : "FLY";
+
+        // Chat, next to the fly toggle (BR keeps the chat icon in the HUD
+        // corner, clear of the radar and the wanted stars).
+        placeCircle(BTN_CHAT, areaRight - margin - menuR * 5.4f,
+                areaTop + margin + menuR, menuR * 0.85f);
+        b(BTN_CHAT).label = "ЧАТ";
+        b(BTN_CHAT).icon = icChat;
     }
 
     private void layoutVehicle(float margin, float baseRadius) {
@@ -708,6 +731,12 @@ public class TouchControlsView extends View {
         placeCircle(BTN_START, areaRight - margin - menuR, areaTop + margin + menuR, menuR);
         b(BTN_START).label = "≡";
         b(BTN_START).icon = icMenu;
+
+        // Chat, next to the pause button -- you can type from the car too.
+        placeCircle(BTN_CHAT, areaRight - margin - menuR * 3.1f,
+                areaTop + margin + menuR, menuR * 0.85f);
+        b(BTN_CHAT).label = "ЧАТ";
+        b(BTN_CHAT).icon = icChat;
     }
 
     private void placeCircle(int id, float cx, float cy, float radius) {
@@ -1175,6 +1204,14 @@ public class TouchControlsView extends View {
                 invalidate();
                 return;
             }
+        }
+
+        // The chat button works in every gameplay context (on foot and in a
+        // vehicle) -- the BR client lets you type from the car too.
+        Button chat = b(BTN_CHAT);
+        if (chat.visible && chat.hitRect.contains(x, y)) {
+            if (chatListener != null) chatListener.onChatRequested();
+            return;
         }
 
         for (Button btn : buttons) {

@@ -94,8 +94,22 @@ public class GameActivity extends SDLActivity {
         // libreVC.so is already loaded at this point (loadLibraries(), called
         // from within super.onCreate(), just did it), so TouchControlsView's
         // native methods resolve fine without a separate System.loadLibrary.
-        mLayout.addView(new TouchControlsView(this),
+        TouchControlsView controls = new TouchControlsView(this);
+        mLayout.addView(controls,
                 new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // The chat input sits above the controls (the chat button on the
+        // touch HUD opens it). The message log itself is drawn by the engine
+        // inside the game HUD, not here.
+        final ChatOverlayView chat = new ChatOverlayView(this);
+        mLayout.addView(chat,
+                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        controls.setChatListener(new TouchControlsView.ChatListener() {
+            @Override
+            public void onChatRequested() {
+                chat.openChat();
+            }
+        });
     }
 
     @Override
