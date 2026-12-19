@@ -47,6 +47,12 @@ public:
 		GRAPHICS_OPT_LIGHTMAP_MULT,		// 0..1
 		GRAPHICS_OPT_GLOSS_MULT,		// 0..1
 		GRAPHICS_OPT_FRAME_LIMIT,		// off, 30, 60
+
+		// The performance options. They do not change the look of the game
+		// much, but they change how much work the phone has to do.
+		GRAPHICS_OPT_PED_DENSITY,		// low, medium, high
+		GRAPHICS_OPT_CAR_DENSITY,		// low, medium, high
+		GRAPHICS_OPT_FAR_CLIP,			// low, medium, high
 		GRAPHICS_NUM_OPTIONS
 	};
 

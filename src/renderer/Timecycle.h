@@ -160,7 +160,13 @@ public:
 	static int32 GetShadowStrength(void) { return m_nCurrentShadowStrength; }
 	static int32 GetLightShadowStrength(void) { return m_nCurrentLightShadowStrength; }
 	static float GetLightOnGroundBrightness(void) { return m_fCurrentLightsOnGroundBrightness; }
-	static float GetFarClip(void) { return m_fCurrentFarClip; }
+	// The multiplier of the far clip plane. A value below 1.0 shortens the
+	// view distance, which saves a lot of work on weak devices because
+	// everything beyond the fog is not drawn at all. 1.0 is the distance the
+	// weather of the game asks for.
+	static float ms_fFarClipScale;
+
+	static float GetFarClip(void) { return m_fCurrentFarClip * ms_fFarClipScale; }
 	static float GetFogStart(void) { return m_fCurrentFogStart; }
 
 	static int32 GetLowCloudsRed(void) { return m_nCurrentLowCloudsRed; }

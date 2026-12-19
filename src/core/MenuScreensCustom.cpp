@@ -140,6 +140,10 @@ static const char *const ms_aGraphicsStrings[] = {
 	"PRGRIML",	// the strength of the rim light
 	"PRGLMAPL",// the strength of the lightmaps
 	"PRGGLOSL",// the strength of the gloss
+	"PRGPEDS",	// the density of the pedestrians
+	"PRGCARS",	// the density of the traffic
+	"PRGFCP",	// the far clip plane
+	"PRGPERF",	// the performance section
 };
 
 void
@@ -173,6 +177,10 @@ AddGraphicsStrings(void)
 		"Сила контрового света",	// Сила контрового света
 		"Сила замков",	// Сила замков
 		"Сила блика",	// Сила блика
+		"Плотность пешеходов",	// Плотность пешеходов
+		"Плотность трафика",	// Плотность трафика
+		"Дальность прорисовки",	// Дальность прорисовки
+		"Производительность",	// Производительность
 	};
 
 	for(int i = 0; i < (int)(sizeof(ms_aGraphicsStrings) / sizeof(ms_aGraphicsStrings[0])) &&
@@ -994,6 +1002,9 @@ CMenuScreenCustom aScreens[] = {
 		MENUACTION_CFO_SELECT,	"PRGPIPE", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_PIPELINE], "Graphics", "VehiclePipeline", primeGraphicsPipelineNames, ARRAY_SIZE(primeGraphicsPipelineNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SLIDER,	"PRGSHIN", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_SHININESS], "Graphics", "VehicleShininess", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_SLIDER,	"PRGSPEC", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_SPECULARITY], "Graphics", "VehicleSpecularity", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGPEDS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_PED_DENSITY], "Graphics", "PedDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGCARS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_CAR_DENSITY], "Graphics", "CarDensity", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGFCP", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_FAR_CLIP], "Graphics", "FarClip", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefPrimeGraphics) }, 320, 0, MENUALIGN_CENTER,
 		MENUACTION_GOBACK,		"FEDS_TB", {nil, SAVESLOT_NONE, MENUPAGE_NONE}, 320, 0, MENUALIGN_CENTER,
 	},

@@ -99,6 +99,9 @@ int32 CTimeCycle::m_nCurrentLightShadowStrength;
 int32 CTimeCycle::m_nCurrentPoleShadowStrength;
 float CTimeCycle::m_fCurrentFogStart;
 float CTimeCycle::m_fCurrentFarClip;
+
+// The multiplier of the far clip plane, see CGraphicsSettings.
+float CTimeCycle::ms_fFarClipScale = 1.0f;
 float CTimeCycle::m_fCurrentLightsOnGroundBrightness;
 int32 CTimeCycle::m_nCurrentLowCloudsRed;
 int32 CTimeCycle::m_nCurrentLowCloudsGreen;

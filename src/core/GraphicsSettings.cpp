@@ -7,6 +7,10 @@
 #include "Coronas.h"
 #include "Shadows.h"
 #include "main.h"
+#include "CarCtrl.h"
+#include "Population.h"
+#include "IniFile.h"
+#include "Timecycle.h"
 
 #ifdef EXTENDED_PIPELINES
 #include "custompipes.h"
@@ -35,7 +39,8 @@ static const int8 ms_aSimpleOptions[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] = {
 	// ANTIALIASING, DRAW_DISTANCE, SHADOWS, CORONAS, REFLECTIONS,
 	// MOTION_BLUR, COLOUR_FILTER, RIM_LIGHT, LIGHTMAPS, ROAD_GLOSS,
 	// VEHICLE_PIPELINE, VEHICLE_SHININESS, VEHICLE_SPECULARITY,
-	// RIM_LIGHT_MULT, LIGHTMAP_MULT, GLOSS_MULT, FRAME_LIMIT
+	// RIM_LIGHT_MULT, LIGHTMAP_MULT, GLOSS_MULT, FRAME_LIMIT,
+	// PED_DENSITY, CAR_DENSITY, FAR_CLIP
 	0,	// no antialiasing
 	0,	// short draw distance
 	1,	// shadows on, they are cheap
@@ -53,6 +58,9 @@ static const int8 ms_aSimpleOptions[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] = {
 	0,	// lightmap multiplier
 	0,	// gloss multiplier
 	1,	// the frame limiter is on
+	0,	// few pedestrians
+	0,	// few cars
+	0,	// short far clip plane
 };
 
 static const int8 ms_aAdvancedOptions[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] = {
@@ -73,6 +81,9 @@ static const int8 ms_aAdvancedOptions[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] =
 	0,	// lightmap multiplier
 	0,	// gloss multiplier
 	0,	// no frame limiter, the advanced mode wants the fps
+	2,	// many pedestrians
+	2,	// many cars
+	2,	// long far clip plane
 };
 
 // The numbers of the advanced mode.
@@ -100,6 +111,9 @@ static const float ms_aAdvancedFloats[CGraphicsSettings::GRAPHICS_NUM_OPTIONS] =
 	1.0f,	// lightmap multiplier
 	1.0f,	// gloss multiplier
 	0.0f,	// frame limit
+	0.0f,	// pedestrian density
+	0.0f,	// car density
+	0.0f,	// far clip
 };
 
 bool
@@ -139,6 +153,8 @@ CGraphicsSettings::RestoreDefaults(void)
 void
 CGraphicsSettings::Apply(void)
 {
+	float pedDensity, carDensity;
+
 	// Draw distance.
 	float lod;
 	switch(m_aOptions[GRAPHICS_OPT_DRAW_DISTANCE]) {
@@ -186,6 +202,35 @@ CGraphicsSettings::Apply(void)
 	// The coronas and the reflections of the sun.
 	gbRenderCoronas = m_aOptions[GRAPHICS_OPT_CORONAS] != 0;
 	gbRenderReflections = m_aOptions[GRAPHICS_OPT_REFLECTIONS] != 0;
+
+	// The performance options. They do not change how the game looks, only
+	// how much work it has to do.
+
+	// The pedestrians and the cars. The population is the biggest cost of
+	// the game on a phone, every ped and every car is animated, drawn and
+	// checked against the world.
+	switch(m_aOptions[GRAPHICS_OPT_PED_DENSITY]) {
+	case 0: pedDensity = 0.35f; break;
+	case 1: pedDensity = 0.6f; break;
+	default: pedDensity = 1.0f; break;
+	}
+	CPopulation::MaxNumberOfPedsInUse = DEFAULT_MAX_NUMBER_OF_PEDS * pedDensity;
+	CPopulation::MaxNumberOfPedsInUseInterior = DEFAULT_MAX_NUMBER_OF_PEDS_INTERIOR * pedDensity;
+
+	switch(m_aOptions[GRAPHICS_OPT_CAR_DENSITY]) {
+	case 0: carDensity = 0.35f; break;
+	case 1: carDensity = 0.6f; break;
+	default: carDensity = 1.0f; break;
+	}
+	CCarCtrl::MaxNumberOfCarsInUse = DEFAULT_MAX_NUMBER_OF_CARS * carDensity;
+
+	// The far clip plane. Everything beyond the fog is not drawn at all, so
+	// shortening the view distance is the cheapest way to get more frames.
+	switch(m_aOptions[GRAPHICS_OPT_FAR_CLIP]) {
+	case 0: CTimeCycle::ms_fFarClipScale = 0.45f; break;
+	case 1: CTimeCycle::ms_fFarClipScale = 0.7f; break;
+	default: CTimeCycle::ms_fFarClipScale = 1.0f; break;
+	}
 }
 
 void
