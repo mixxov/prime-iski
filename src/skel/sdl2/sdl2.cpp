@@ -498,6 +498,9 @@ psSelectDevice()
         GnumSubSystems = RwEngineGetNumSubSystems();
         if (!GnumSubSystems)
         {
+#ifdef ANDROID
+            __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: no subsystems");
+#endif
             return FALSE;
         }
 
@@ -573,6 +576,9 @@ psSelectDevice()
 				GcurSelVM = 1;
 #else
 				printf("WARNING: Cannot find 640x480 video mode, selecting device cancelled\n");
+#ifdef ANDROID
+				__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: cannot find 640x480 video mode");
+#endif
 				return FALSE;
 #endif
 			}
@@ -599,8 +605,18 @@ psSelectDevice()
         RwInt32 bestWidth = -1;
         RwInt32 bestHeight = -1;
         RwInt32 bestDepth = -1;
+#ifdef ANDROID
+        __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: want %dx%dx%d, numModes=%d",
+            (int)FrontEndMenuManager.m_nPrefsWidth, (int)FrontEndMenuManager.m_nPrefsHeight,
+            (int)FrontEndMenuManager.m_nPrefsDepth, (int)RwEngineGetNumVideoModes());
+#endif
         for(GcurSelVM = 0; GcurSelVM < RwEngineGetNumVideoModes(); GcurSelVM++){
             RwEngineGetVideoModeInfo(&vm, GcurSelVM);
+
+#ifdef ANDROID
+            __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "  mode %d: %dx%dx%d flags=0x%X", (int)GcurSelVM,
+                (int)vm.width, (int)vm.height, (int)vm.depth, (unsigned)vm.flags);
+#endif
 
             if (!(vm.flags & rwVIDEOMODEEXCLUSIVE)){
                 bestWndMode = GcurSelVM;
@@ -619,6 +635,10 @@ psSelectDevice()
 
         if(bestFsMode < 0){
             printf("WARNING: Cannot find desired video mode, selecting device cancelled\n");
+#ifdef ANDROID
+            __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: cannot find desired video mode (want %dx%dx%d)",
+                (int)FrontEndMenuManager.m_nPrefsWidth, (int)FrontEndMenuManager.m_nPrefsHeight, (int)FrontEndMenuManager.m_nPrefsDepth);
+#endif
             return FALSE;
         }
         GcurSelVM = bestFsMode;
