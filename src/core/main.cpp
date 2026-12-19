@@ -1738,7 +1738,13 @@ void
 InitialiseGame(void)
 {
 	LoadingScreen(nil, nil, "loadsc0");
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseGame: calling CGame::Initialise");
+#endif
 	CGame::Initialise("DATA\\GTA_VC.DAT");
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseGame: CGame::Initialise returned");
+#endif
 }
 
 RsEventStatus

@@ -271,6 +271,10 @@ psInitialize(void)
 
     CFileMgr::Initialise();
 
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psInitialize: after CFileMgr::Initialise");
+#endif
+
 #ifdef PS2_MENU
     CPad::Initialise();
 	CPad::GetPad(0)->Mode = 0;
@@ -328,6 +332,10 @@ psInitialize(void)
 #endif
 
     _psInitializeVibration();
+
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psInitialize: end");
+#endif
 
     gGameState = GS_START_UP;
     TRACE("gGameState = GS_START_UP");
@@ -1426,10 +1434,19 @@ main(int argc, char *argv[])
      * Initialize the platform independent data.
      * This will in turn initialize the platform specific data...
      */
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "before RsEventHandler(rsINITIALIZE)");
+#endif
     if( RsEventHandler(rsINITIALIZE, nil) == rsEVENTERROR )
     {
+#ifdef ANDROID
+        __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "rsINITIALIZE returned ERROR");
+#endif
         return FALSE;
     }
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "after RsEventHandler(rsINITIALIZE)");
+#endif
 
     for(i=1; i<argc; i++)
     {
@@ -1585,6 +1602,13 @@ main(int argc, char *argv[])
 #endif
             if ( ForegroundApp )
             {
+#ifdef ANDROID
+                static int lastLoggedState = -1;
+                if ((int)gGameState != lastLoggedState) {
+                    lastLoggedState = (int)gGameState;
+                    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "gGameState = %d", (int)gGameState);
+                }
+#endif
                 switch ( gGameState )
                 {
                     case GS_START_UP:

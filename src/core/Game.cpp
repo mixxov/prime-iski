@@ -382,6 +382,9 @@ CGame::FinalShutdown(void)
 
 bool CGame::Initialise(const char* datFile)
 {
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "CGame::Initialise begin (datFile=%s)", datFile ? datFile : "(null)");
+#endif
 	ResetLoadingScreenBar();
 	strcpy(aDatFile, datFile);
 
@@ -475,7 +478,9 @@ bool CGame::Initialise(const char* datFile)
 	CFileLoader::LoadLevel("DATA\\DEFAULT.DAT");
 	CFileLoader::LoadLevel(datFile);
 #ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "CGame::Initialise: levels loaded, calling LoadBrWorld");
 	CFileLoader::LoadBrWorld();
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "CGame::Initialise: LoadBrWorld returned");
 #endif
 
 	LoadingScreen("Loading the Game", "Add Particles", nil);
