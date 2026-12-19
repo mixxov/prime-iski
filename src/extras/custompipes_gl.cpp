@@ -679,8 +679,8 @@ ApplyCutoutState(int blendMode, RwTexture *tex)
 		// It also keeps the renderer from drawing the surface twice, which
 		// is what the PS2 alpha test emulation does for blended surfaces.
 		rw::gl3::setAlphaBlend(false);
-		SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
-		SetRenderState(ALPHATESTREF, CUTOUT_ALPHA_REF);
+		rw::SetRenderState(rw::ALPHATESTFUNC, rw::ALPHAGREATEREQUAL);
+		rw::SetRenderState(rw::ALPHATESTREF, CUTOUT_ALPHA_REF);
 	}else{
 		// Restore the ordinary state for the surfaces that really are
 		// transparent.
@@ -688,8 +688,8 @@ ApplyCutoutState(int blendMode, RwTexture *tex)
 			PLUGINOFFSET(rw::gl3::Gl3Raster, tex->raster, rw::gl3::nativeRasterOffset)->hasAlpha;
 		rw::gl3::setAlphaBlend(transparent);
 		if(transparent){
-			SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
-			SetRenderState(ALPHATESTREF, DEFAULT_ALPHA_REF);
+			rw::SetRenderState(rw::ALPHATESTFUNC, rw::ALPHAGREATEREQUAL);
+			rw::SetRenderState(rw::ALPHATESTREF, DEFAULT_ALPHA_REF);
 		}
 	}
 }
@@ -718,8 +718,8 @@ void
 ResetAlphaState(void)
 {
 	rw::gl3::setAlphaBlend(false);
-	SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
-	SetRenderState(ALPHATESTREF, DEFAULT_ALPHA_REF);
+	rw::SetRenderState(rw::ALPHATESTFUNC, rw::ALPHAGREATEREQUAL);
+	rw::SetRenderState(rw::ALPHATESTREF, DEFAULT_ALPHA_REF);
 }
 
 // Render all opaque meshes and put atomics that needs blending

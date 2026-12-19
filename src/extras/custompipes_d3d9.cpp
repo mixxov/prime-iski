@@ -604,20 +604,20 @@ ApplyCutoutState(int blendMode, RwTexture *tex)
 		return;
 	// The blend is neutralised instead of being switched off, so the
 	// renderer state stays consistent for the surfaces drawn next.
-	SetRenderState(SRCBLEND, BLENDONE);
-	SetRenderState(DESTBLEND, BLENDZERO);
-	SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
-	SetRenderState(ALPHATESTREF, 128);
+	rw::SetRenderState(rw::SRCBLEND, rw::BLENDONE);
+	rw::SetRenderState(rw::DESTBLEND, rw::BLENDZERO);
+	rw::SetRenderState(rw::ALPHATESTFUNC, rw::ALPHAGREATEREQUAL);
+	rw::SetRenderState(rw::ALPHATESTREF, 128);
 }
 
 // Puts the alpha state back to the default.
 void
 ResetAlphaState(void)
 {
-	SetRenderState(SRCBLEND, BLENDSRCALPHA);
-	SetRenderState(DESTBLEND, BLENDINVSRCALPHA);
-	SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
-	SetRenderState(ALPHATESTREF, 3);
+	rw::SetRenderState(rw::SRCBLEND, rw::BLENDSRCALPHA);
+	rw::SetRenderState(rw::DESTBLEND, rw::BLENDINVSRCALPHA);
+	rw::SetRenderState(rw::ALPHATESTFUNC, rw::ALPHAGREATEREQUAL);
+	rw::SetRenderState(rw::ALPHATESTREF, 3);
 }
 
 static RwRGBAReal black;
