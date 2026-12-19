@@ -120,6 +120,11 @@ vehicleRenderCB(rw::Atomic *atomic, rw::gl3::InstanceDataHeader *header)
 
 		rw::SetRenderState(VERTEXALPHA, inst->vertexAlpha || m->color.alpha != 0xFF);
 
+		// Vehicles are never cutouts, but the state has to be restored
+		// here: a cutout surface that was drawn before would otherwise
+		// leave the blend off for the whole vehicle.
+		WorldRender::ApplyCutoutState(WorldRender::BLENDMODE_BLEND, m->texture);
+
 		reflProps[2] = m->surfaceProps.specular * VehicleShininess;
 		reflProps[3] = m->surfaceProps.specular == 0.0f ? 0.0f : VehicleSpecularity;
 		glUniform4fv(U(u_reflProps), 1, reflProps);
@@ -236,6 +241,8 @@ worldRenderCB(rw::Atomic *atomic, rw::gl3::InstanceDataHeader *header)
 		setTexture(0, m->texture);
 
 		rw::SetRenderState(VERTEXALPHA, inst->vertexAlpha || m->color.alpha != 0xFF);
+
+		WorldRender::ApplyCutoutState(WorldRender::GetAtomicBlendMode(), m->texture);
 
 		drawInst(header, inst);
 		inst++;
@@ -450,6 +457,10 @@ rimSkinRenderCB(rw::Atomic *atomic, rw::gl3::InstanceDataHeader *header)
 
 		rw::SetRenderState(VERTEXALPHA, inst->vertexAlpha || m->color.alpha != 0xFF);
 
+		// Restore the ordinary alpha state: a cutout surface that was
+		// drawn before would otherwise leave the blend off.
+		WorldRender::ApplyCutoutState(WorldRender::BLENDMODE_BLEND, m->texture);
+
 		drawInst(header, inst);
 		inst++;
 	}
@@ -490,6 +501,10 @@ rimRenderCB(rw::Atomic *atomic, rw::gl3::InstanceDataHeader *header)
 		setTexture(0, m->texture);
 
 		rw::SetRenderState(VERTEXALPHA, inst->vertexAlpha || m->color.alpha != 0xFF);
+
+		// Restore the ordinary alpha state: a cutout surface that was
+		// drawn before would otherwise leave the blend off.
+		WorldRender::ApplyCutoutState(WorldRender::BLENDMODE_BLEND, m->texture);
 
 		drawInst(header, inst);
 		inst++;
@@ -598,18 +613,113 @@ struct BuildingInst
 	rw::gl3::InstanceDataHeader *instHeader;
 	uint8 fadeAlpha;
 	bool lighting;
+	// How the alpha channel of this atomic has to be treated. Remembered
+	// because the blend pass runs long after the atomic was queued.
+	int blendMode;
 };
 BuildingInst blendInsts[3][2000];
 int numBlendInsts[3];
 
 static RwRGBAReal black;
 
+// Blend mode of the atomic that is currently being drawn. See
+// WorldRender::SetAtomicBlendMode.
+static int g_atomicBlendMode = WorldRender::BLENDMODE_AUTO;
+
+void
+SetAtomicBlendMode(int mode)
+{
+	g_atomicBlendMode = mode;
+}
+
+// The blend mode that is currently in effect. Used by the world pipe, which
+// lives outside of this namespace.
+int
+GetAtomicBlendMode(void)
+{
+	return g_atomicBlendMode;
+}
+
+// True when the texture of this atomic has to be alpha tested rather than
+// alpha blended.
 static bool
-IsTextureTransparent(RwTexture *tex)
+IsCutoutDraw(int blendMode, RwTexture *tex)
+{
+	(void)tex;
+	return blendMode == WorldRender::BLENDMODE_CUTOUT;
+}
+
+// The alpha cutoff used for cutout surfaces (vegetation, fences, ...).
+// Half opacity is the usual choice: it keeps the shape of the leaf while
+// throwing away the soft, semi-transparent fringe that would otherwise be
+// mixed with the sky.
+#define CUTOUT_ALPHA_REF 128
+
+// The reference used by ordinary (soft) alpha tested surfaces. This is the
+// value the renderer starts with (see SetRenderStates in RwHelper.cpp).
+#define DEFAULT_ALPHA_REF 3
+
+// Forces the alpha state of the surface that is about to be drawn.
+//
+// A cutout surface (vegetation, fences, chain-link, ...) is alpha *tested*,
+// never alpha *blended*. Blending it mixes the sky into the semi-transparent
+// edge of the geometry, and because the blend pass runs after the opaque
+// pass, the result even paints over the buildings in front of it.
+//
+// The blend state has to be set explicitly for every draw: librw only
+// touches it when the alpha-ness of the bound texture changes, so a cutout
+// surface would otherwise leave the blend off for the next surface as well.
+void
+ApplyCutoutState(int blendMode, RwTexture *tex)
+{
+	if(IsCutoutDraw(blendMode, tex)){
+		// Turning the blend off is what keeps the sky out of the edge of
+		// the geometry; the alpha test then throws the soft pixels away
+		// instead of letting them mix with whatever is behind the leaves.
+		// It also keeps the renderer from drawing the surface twice, which
+		// is what the PS2 alpha test emulation does for blended surfaces.
+		rw::gl3::setAlphaBlend(false);
+		SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
+		SetRenderState(ALPHATESTREF, CUTOUT_ALPHA_REF);
+	}else{
+		// Restore the ordinary state for the surfaces that really are
+		// transparent.
+		bool transparent = tex != nil && tex->raster != nil &&
+			PLUGINOFFSET(rw::gl3::Gl3Raster, tex->raster, rw::gl3::nativeRasterOffset)->hasAlpha;
+		rw::gl3::setAlphaBlend(transparent);
+		if(transparent){
+			SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
+			SetRenderState(ALPHATESTREF, DEFAULT_ALPHA_REF);
+		}
+	}
+}
+
+static bool
+IsTextureTransparent(int blendMode, RwTexture *tex)
 {
 	if(tex == nil || tex->raster == nil)
 		return false;
+	// Cutout textures (foliage, fences, chain-link, ...) only need the
+	// alpha *test*, not alpha blending. Deferring them to the blend pass
+	// would smear the sky into the transparent edge of the geometry and
+	// let the foliage overwrite whatever was drawn before it.
+	if(IsCutoutDraw(blendMode, tex))
+		return false;
 	return PLUGINOFFSET(rw::gl3::Gl3Raster, tex->raster, rw::gl3::nativeRasterOffset)->hasAlpha;
+}
+
+// Puts the alpha state back to the default.
+//
+// A cutout surface switches the blend off, and librw only turns it back on
+// when the alpha-ness of the bound texture changes. Everything that is drawn
+// after a cutout surface -- peds, vehicles, effects -- would therefore be
+// drawn without blending. This restores the state for those.
+void
+ResetAlphaState(void)
+{
+	rw::gl3::setAlphaBlend(false);
+	SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
+	SetRenderState(ALPHATESTREF, DEFAULT_ALPHA_REF);
 }
 
 // Render all opaque meshes and put atomics that needs blending
@@ -628,6 +738,7 @@ AtomicFirstPass(RpAtomic *atomic, int pass)
 	assert(building->instHeader->platform == PLATFORM_GL3);
 	building->fadeAlpha = 255;
 	building->lighting = !!(atomic->geometry->flags & rw::Geometry::LIGHT);
+	building->blendMode = g_atomicBlendMode;
 	rw::uint32 flags = atomic->geometry->flags;
 
 	WorldLights lights;
@@ -648,7 +759,7 @@ AtomicFirstPass(RpAtomic *atomic, int pass)
 		Material *m = inst->material;
 
 		if(inst->vertexAlpha || m->color.alpha != 255 ||
-		   IsTextureTransparent(m->texture)){
+		   IsTextureTransparent(building->blendMode, m->texture)){
 			defer = true;
 			continue;
 		}
@@ -665,6 +776,8 @@ AtomicFirstPass(RpAtomic *atomic, int pass)
 		setMaterial(flags, m->color, m->surfaceProps);
 
 		setTexture(0, m->texture);
+
+		ApplyCutoutState(building->blendMode, m->texture);
 
 		drawInst(building->instHeader, inst);
 	}
@@ -687,6 +800,7 @@ AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha)
 	assert(building->instHeader->platform == PLATFORM_GL3);
 	building->fadeAlpha = fadeAlpha;
 	building->lighting = !!(atomic->geometry->flags & rw::Geometry::LIGHT);
+	building->blendMode = g_atomicBlendMode;
 	building->matrix = *atomic->getFrame()->getLTM();
 	numBlendInsts[pass]++;
 }
@@ -718,7 +832,7 @@ RenderBlendPass(int pass)
 		InstanceData *inst = building->instHeader->inst;
 		for(rw::uint32 j = 0; j < building->instHeader->numMeshes; j++, inst++){
 			Material *m = inst->material;
-			if(!inst->vertexAlpha && m->color.alpha == 255 && !IsTextureTransparent(m->texture) && building->fadeAlpha == 255)
+			if(!inst->vertexAlpha && m->color.alpha == 255 && !IsTextureTransparent(building->blendMode, m->texture) && building->fadeAlpha == 255)
 				continue;	// already done this one
 
 			rw::RGBA color = m->color;
@@ -726,6 +840,11 @@ RenderBlendPass(int pass)
 			setMaterial(color, m->surfaceProps);	// always modulate here
 
 			setTexture(0, m->texture);
+
+			// The blend pass may run after a cutout surface was drawn in
+			// the opaque pass, so the alpha state has to be re-established
+			// for every mesh.
+			ApplyCutoutState(building->blendMode, m->texture);
 
 			drawInst(building->instHeader, inst);
 		}

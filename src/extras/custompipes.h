@@ -141,6 +141,37 @@ extern int numBlendInsts[3];
 void AtomicFirstPass(RpAtomic *atomic, int pass);
 void AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha);
 void RenderBlendPass(int pass);
+
+#ifdef LIBRW
+// Tells the world renderer how the atomic that is about to be drawn treats
+// its alpha channel.
+//
+// "Cutout" is what vegetation, fences and chain-link use: the alpha channel
+// only decides which fragments survive, they are never blended. Drawing
+// them with alpha blending mixes the sky into the semi-transparent edge of
+// the geometry and, because the blend pass runs after the opaque pass, the
+// result even paints over the buildings in front of it.
+//
+// "Blend" is for real transparency (glass, water) and keeps the classic
+// alpha blending behaviour.
+void SetAtomicBlendMode(int mode);
+int GetAtomicBlendMode(void);
+
+// Forces the alpha state of the surface that is about to be drawn: a cutout
+// surface is alpha tested and never blended, a transparent one is blended.
+void ApplyCutoutState(int blendMode, RwTexture *tex);
+
+// Puts the alpha state back to the default. Needed after a cutout surface
+// was drawn, because librw only restores the blend when the alpha-ness of the
+// bound texture changes.
+void ResetAlphaState(void);
+
+enum {
+	BLENDMODE_AUTO = 0,  // decide from the texture
+	BLENDMODE_CUTOUT,   // alpha test only, never blend
+	BLENDMODE_BLEND,    // alpha blend
+};
+#endif // LIBRW
 }
 
 #endif

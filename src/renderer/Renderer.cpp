@@ -125,6 +125,40 @@ CRenderer::PreRender(void)
 	CShadows::RenderExtraPlayerShadows();
 }
 
+#ifdef LIBRW
+// Tells the world renderer how the alpha channel of a model has to be
+// treated.
+//
+// Glass and the other explicitly transparent surfaces are blended;
+// everything else -- vegetation, fences, chain-link, ... -- is a cutout: the
+// alpha channel only decides which fragments survive.
+//
+// Blending a cutout mixes the sky into the semi-transparent edge of the
+// geometry. Because the blend pass runs after the opaque pass and does not
+// write to the depth buffer, the result even paints over the buildings in
+// front of the foliage.
+static int
+ComputeBlendMode(CBaseModelInfo *mi)
+{
+	if(mi == nil)
+		return WorldRender::BLENDMODE_AUTO;
+	// Only the simple models carry the glass and the alpha flags. Peds and
+	// vehicles use a different model info, their alpha is handled by the
+	// vehicle pipe.
+	if(mi->GetModelType() != MITYPE_SIMPLE && mi->GetModelType() != MITYPE_TIME &&
+	   mi->GetModelType() != MITYPE_WEAPON)
+		return WorldRender::BLENDMODE_AUTO;
+	CSimpleModelInfo *smi = (CSimpleModelInfo*)mi;
+	if(smi->m_isCodeGlass || smi->m_isArtistGlass)
+		return WorldRender::BLENDMODE_BLEND;
+	// Fading models have a material alpha below 255 and have to be blended
+	// as well.
+	if(smi->m_alpha == 255)
+		return WorldRender::BLENDMODE_CUTOUT;
+	return WorldRender::BLENDMODE_AUTO;
+}
+#endif // LIBRW
+
 void
 CRenderer::RenderOneRoad(CEntity *e)
 {
@@ -139,6 +173,10 @@ CRenderer::RenderOneRoad(CEntity *e)
 #endif
 	{
 		PUSH_RENDERGROUP(CModelInfo::GetModelInfo(e->GetModelIndex())->GetModelName());
+
+#ifdef LIBRW
+		WorldRender::SetAtomicBlendMode(ComputeBlendMode(CModelInfo::GetModelInfo(e->GetModelIndex())));
+#endif
 
 		e->Render();
 
@@ -194,6 +232,14 @@ CRenderer::RenderOneNonRoad(CEntity *e)
 #endif
 
 	PUSH_RENDERGROUP(CModelInfo::GetModelInfo(e->GetModelIndex())->GetModelName());
+
+	// The world pipe draws the model, so it has to know how the alpha
+	// channel of the model has to be treated.
+#ifdef LIBRW
+	// The world pipe draws the model, so it has to know how the alpha
+	// channel of the model has to be treated.
+	WorldRender::SetAtomicBlendMode(ComputeBlendMode(CModelInfo::GetModelInfo(e->GetModelIndex())));
+#endif
 
 	resetLights = e->SetupLighting();
 
@@ -415,6 +461,13 @@ CRenderer::RenderOneBuilding(CEntity *ent, float camdist)
 		pass = PASS_ADD;
 	if(mi->m_noZwrite)
 		pass = PASS_NOZ;
+
+	int blendMode = ComputeBlendMode(mi);
+	// Additive and no-z-write models are drawn in their own pass, so they
+	// keep the ordinary behaviour.
+	if(pass != PASS_BLEND)
+		blendMode = WorldRender::BLENDMODE_AUTO;
+	WorldRender::SetAtomicBlendMode(blendMode);
 
 	if(ent->bDistanceFade){
 		RpAtomic *lodatm;

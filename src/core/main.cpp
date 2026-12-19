@@ -1259,6 +1259,14 @@ if(gbRenderWorld1)
 if(gbRenderRoads)
 	CRenderer::RenderRoads();
 
+#ifdef LIBRW
+	// The world was drawn with the cutout surfaces, which switch the alpha
+	// blend off. Everything that comes after has to get the ordinary alpha
+	// state back, otherwise peds and vehicles would be drawn without
+	// blending.
+	WorldRender::ResetAlphaState();
+#endif
+
 	CRenderer::RenderPeds();
 
 	// not sure where to put these since LCS has no underwater entities

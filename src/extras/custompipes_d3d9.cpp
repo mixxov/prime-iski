@@ -571,9 +571,54 @@ struct BuildingInst
 	rw::d3d9::InstanceDataHeader *instHeader;
 	uint8 fadeAlpha;
 	bool lighting;
+	// How the alpha channel of this atomic has to be treated. Remembered
+	// because the blend pass runs long after the atomic was queued.
+	int blendMode;
 };
 BuildingInst blendInsts[3][2000];
 int numBlendInsts[3];
+
+// Blend mode of the atomic that is currently being drawn.
+static int g_atomicBlendMode = WorldRender::BLENDMODE_AUTO;
+
+void
+SetAtomicBlendMode(int mode)
+{
+	g_atomicBlendMode = mode;
+}
+
+// The blend mode that is currently in effect.
+int
+GetAtomicBlendMode(void)
+{
+	return g_atomicBlendMode;
+}
+
+// Forces the alpha state of the surface that is about to be drawn: a cutout
+// surface is alpha tested and never blended, a transparent one is blended.
+void
+ApplyCutoutState(int blendMode, RwTexture *tex)
+{
+	(void)tex;
+	if(blendMode != WorldRender::BLENDMODE_CUTOUT)
+		return;
+	// The blend is neutralised instead of being switched off, so the
+	// renderer state stays consistent for the surfaces drawn next.
+	SetRenderState(SRCBLEND, BLENDONE);
+	SetRenderState(DESTBLEND, BLENDZERO);
+	SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
+	SetRenderState(ALPHATESTREF, 128);
+}
+
+// Puts the alpha state back to the default.
+void
+ResetAlphaState(void)
+{
+	SetRenderState(SRCBLEND, BLENDSRCALPHA);
+	SetRenderState(DESTBLEND, BLENDINVSRCALPHA);
+	SetRenderState(ALPHATESTFUNC, ALPHAGREATEREQUAL);
+	SetRenderState(ALPHATESTREF, 3);
+}
 
 static RwRGBAReal black;
 
@@ -589,10 +634,16 @@ SetMatrix(BuildingInst *building, rw::Matrix *worldMat)
 }
 
 static bool
-IsTextureTransparent(RwTexture *tex)
+IsTextureTransparent(int blendMode, RwTexture *tex)
 {
 	if(tex == nil || tex->raster == nil)
 		return false;
+	// Cutout surfaces (vegetation, fences, ...) are alpha tested, never
+	// alpha blended. See the GL3 version for the details.
+	if(blendMode == WorldRender::BLENDMODE_CUTOUT)
+		return false;
+	if(blendMode == WorldRender::BLENDMODE_BLEND)
+		return true;
 	return PLUGINOFFSET(rw::d3d::D3dRaster, tex->raster, rw::d3d::nativeRasterOffset)->hasAlpha;
 }
 
@@ -613,6 +664,7 @@ AtomicFirstPass(RpAtomic *atomic, int pass)
 	assert(building->instHeader->platform == PLATFORM_D3D9);
 	building->fadeAlpha = 255;
 	building->lighting = !!(atomic->geometry->flags & rw::Geometry::LIGHT);
+	building->blendMode = g_atomicBlendMode;
 	rw::uint32 flags = atomic->geometry->flags;
 
 	bool setupDone = false;
@@ -624,7 +676,7 @@ AtomicFirstPass(RpAtomic *atomic, int pass)
 		Material *m = inst->material;
 
 		if(inst->vertexAlpha || m->color.alpha != 255 ||
-		   IsTextureTransparent(m->texture)){
+		   IsTextureTransparent(building->blendMode, m->texture)){
 			defer = true;
 			continue;
 		}
@@ -651,6 +703,8 @@ AtomicFirstPass(RpAtomic *atomic, int pass)
 		}else
 			setPixelShader(default_PS);
 
+		ApplyCutoutState(building->blendMode, m->texture);
+
 		drawInst(building->instHeader, inst);
 	}
 	if(defer)
@@ -672,6 +726,7 @@ AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha)
 	assert(building->instHeader->platform == PLATFORM_D3D9);
 	building->fadeAlpha = fadeAlpha;
 	building->lighting = !!(atomic->geometry->flags & rw::Geometry::LIGHT);
+	building->blendMode = g_atomicBlendMode;
 	SetMatrix(building, atomic->getFrame()->getLTM());
 	numBlendInsts[pass]++;
 }
@@ -701,7 +756,7 @@ RenderBlendPass(int pass)
 		InstanceData *inst = building->instHeader->inst;
 		for(rw::uint32 j = 0; j < building->instHeader->numMeshes; j++, inst++){
 			Material *m = inst->material;
-			if(!inst->vertexAlpha && m->color.alpha == 255 && !IsTextureTransparent(m->texture) && building->fadeAlpha == 255)
+			if(!inst->vertexAlpha && m->color.alpha == 255 && !IsTextureTransparent(building->blendMode, m->texture) && building->fadeAlpha == 255)
 				continue;	// already done this one
 
 			rw::RGBA color = m->color;
@@ -713,6 +768,11 @@ RenderBlendPass(int pass)
 				setPixelShader(default_tex_PS);
 			}else
 				setPixelShader(default_PS);
+
+			// The blend pass may run after a cutout surface was drawn in
+			// the opaque pass, so the alpha state has to be re-established
+			// for every mesh.
+			ApplyCutoutState(building->blendMode, m->texture);
 
 			drawInst(building->instHeader, inst);
 		}
