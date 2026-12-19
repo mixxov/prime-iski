@@ -341,16 +341,25 @@ bool CGame::InitialiseOnceAfterRW(void)
 #endif
 #endif
 	TheText.Load();
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseOnceAfterRW: TheText.Load ok");
+#endif
 	CTimer::Initialise();
 	CTempColModels::Initialise();
 	mod_HandlingManager.Initialise();
 	CSurfaceTable::Initialise("DATA\\SURFACE.DAT");
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseOnceAfterRW: CSurfaceTable ok");
+#endif
 	CPedStats::Initialise();
 	CTimeCycle::Initialise();
 #ifdef GTA_PS2
 	LoadingScreen("Loading the Game", "Initialising audio", GetRandomSplashScreen());
 #endif
 	DMAudio.Initialise();
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseOnceAfterRW: DMAudio.Initialise ok");
+#endif
 
 #ifndef GTA_PS2
 #ifdef EXTERNAL_3D_SOUND

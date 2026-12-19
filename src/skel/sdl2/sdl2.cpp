@@ -1808,6 +1808,9 @@ main(int argc, char *argv[])
 #endif
                         if ( !CGame::InitialiseOnceAfterRW() )
                             RsGlobal.quit = TRUE;
+#ifdef ANDROID
+                        __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "GS_INIT_ONCE: InitialiseOnceAfterRW done, quit=%d", (int)RsGlobal.quit);
+#endif
 
 #ifdef PS2_MENU
                         gGameState = GS_INIT_PLAYING_GAME;
@@ -1822,6 +1825,9 @@ main(int argc, char *argv[])
                     case GS_INIT_FRONTEND:
                     {
                         LoadingScreen(nil, nil, "loadsc0");
+#ifdef ANDROID
+                        __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "GS_INIT_FRONTEND: begin");
+#endif
 
                         FrontEndMenuManager.m_bGameNotLoaded = true;
 
