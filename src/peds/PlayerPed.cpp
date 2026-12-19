@@ -24,6 +24,9 @@
 #include "PedPlacement.h"
 #include "VarConsole.h"
 #include "SaveBuf.h"
+#if defined ANDROID
+#include "TouchControls.h"
+#endif
 
 #define PAD_MOVE_TO_GAME_WORLD_MOVE 60.0f
 
@@ -1545,6 +1548,16 @@ CPlayerPed::PlayerControlZelda(CPad *padUsed)
 		if (smoothSprayRate > 0.0f) {
 			m_fRotationDest = m_fRotationCur - leftRight / 128.0f * smoothSprayRate * CTimer::GetTimeStep();
 		} else {
+#if defined ANDROID
+			// BR mobile: the stick points where the ped walks, in world space.
+			// The stock code stores a camera-relative delta as an absolute
+			// heading, which only works while the camera looks along +Y.
+			// Since the camera now follows the ped, resolve the stick
+			// direction against the world instead of against the camera.
+			if (g_touchControlsActive)
+				m_fRotationDest = m_fRotationCur + neededTurn;
+			else
+#endif
 			m_fRotationDest = neededTurn;
 		}
 
@@ -1591,6 +1604,15 @@ CPlayerPed::PlayerControlZelda(CPad *padUsed)
 			m_nEvadeAmount = 0;
 			m_pEvadingFrom = nil;
 		} else {
+#if defined ANDROID
+			// BR mobile: the jump is always straight forward, relative to the
+			// camera -- never sideways or backwards off the stick.
+			if (g_touchControlsActive) {
+				m_fRotationDest = CGeneral::LimitRadianAngle(-TheCamera.Orientation);
+				m_fRotationCur = m_fRotationDest;
+				SetHeading(m_fRotationCur);
+			}
+#endif
 			SetJump();
 		}
 	}
@@ -1835,8 +1857,21 @@ CPlayerPed::ProcessControl(void)
 					&& !CCamera::bFreeCam
 #endif
 					) {
+#if defined ANDROID
+					// BR mobile: the on-screen stick steers the ped, so it must
+					// not be glued to the camera direction (that made the ped
+					// walk backwards whenever the camera faced the other way).
+					// PlayerControlZelda() turns the ped towards the stick.
+					if (padUsed) {
+						if (g_touchControlsActive)
+							PlayerControlZelda(padUsed);
+						else
+							PlayerControl1stPersonRunAround(padUsed);
+					}
+#else
 					if (padUsed)
 						PlayerControl1stPersonRunAround(padUsed);
+#endif
 
 				} else if (m_nPedState == PED_FIGHT) {
 					if (padUsed)

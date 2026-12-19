@@ -24,6 +24,9 @@
 #include "WaterLevel.h"
 #include "MBlur.h"
 #include "SceneEdit.h"
+#if defined ANDROID
+#include "TouchControls.h"
+#endif
 #include "Debug.h"
 #include "Camera.h"
 #include "DMAudio.h"
@@ -1369,6 +1372,9 @@ CCam::Process_FollowPedWithMouse(const CVector &CameraTarget, float TargetOrient
 	TargetCoors.z += fTranslateCamUp;
 
 	float AlphaOffset, BetaOffset;
+	// Horizontal look input of this frame; used below to tell whether the
+	// player is currently dragging the camera around (Android/touch).
+	float camLookInput = 0.0f;
 	if(CPad::GetPad(0)->IsPlayerControlsDisabledBy(PLAYERCONTROL_PLAYERINFO)){
 		CVector ToCam = Source - TargetCoors;
 		ToCam.Normalise();
@@ -1399,6 +1405,7 @@ CCam::Process_FollowPedWithMouse(const CVector &CameraTarget, float TargetOrient
 			BetaOffset = LookLeftRight * fStickSens * (1.0f/14.0f) * FOV/80.0f * CTimer::GetTimeStep();
 			AlphaOffset = LookUpDown * fStickSens * (0.6f/14.0f) * FOV/80.0f * CTimer::GetTimeStep();
 		}
+		camLookInput = LookLeftRight;
 	}
 
 	if(TheCamera.GetFading() && TheCamera.GetFadingDirection() == FADE_IN && nFadeControlThreshhold < CDraw::FadeValue ||
@@ -1420,6 +1427,28 @@ CCam::Process_FollowPedWithMouse(const CVector &CameraTarget, float TargetOrient
 	Beta += BetaOffset;
 	while(Beta >= PI) Beta -= 2*PI;
 	while(Beta < -PI) Beta += 2*PI;
+#if defined ANDROID
+	// BR mobile: the stick steers the ped, so the camera has to follow it --
+	// otherwise the ped runs off to the side and the camera stays behind,
+	// which reads as "the ped is glued to the joystick". The user can still
+	// drag the camera anywhere; when they stop, it eases back behind the ped.
+	if (g_touchControlsActive) {
+		const float desired = TargetOrientation + PI;
+		float diff = desired - Beta;
+		while (diff > PI) diff -= TWOPI;
+		while (diff < -PI) diff += TWOPI;
+		// Only ease back when the player isn't dragging the camera around.
+		if (Abs(camLookInput) < 1.0f) {
+			const float step = CTimer::GetTimeStep() * 3.0f;
+			if (Abs(diff) <= step)
+				Beta = desired;
+			else
+				Beta += (diff > 0.0f ? step : -step);
+		}
+		while(Beta >= PI) Beta -= 2*PI;
+		while(Beta < -PI) Beta += 2*PI;
+	}
+#endif
 	if(Alpha > DEGTORAD(45.0f)) Alpha = DEGTORAD(45.0f);
 	else if(Alpha < -DEGTORAD(89.5f)) Alpha = -DEGTORAD(89.5f);
 
@@ -1529,6 +1558,14 @@ CCam::Process_FollowPedWithMouse(const CVector &CameraTarget, float TargetOrient
 	if(((CPed*)CamTargetEntity)->CanStrafeOrMouseControl() && CDraw::FadeValue < 250 &&
 	   (TheCamera.GetFadingDirection() != FADE_OUT || CDraw::FadeValue <= 100) &&
 	   !CPad::GetPad(0)->IsPlayerControlsDisabledBy(PLAYERCONTROL_PLAYERINFO)){
+#if defined ANDROID
+		// BR mobile: the stick steers the ped, so the camera must not force
+		// the ped's heading -- dragging the camera should only turn the view.
+		if (g_touchControlsActive) {
+			GetVectorsReadyForRW();
+			return;
+		}
+#endif
 		float Heading = Front.Heading();
 		((CPed*)TheCamera.pTargetEntity)->m_fRotationCur = Heading;
 		((CPed*)TheCamera.pTargetEntity)->m_fRotationDest = Heading;
@@ -3771,6 +3808,11 @@ CCam::Process_Fixed(const CVector &CameraTarget, float, float, float)
 #ifdef PC_PLAYER_CONTROLS
 	if(FrontEndMenuManager.m_ControlMethod == CONTROL_STANDARD && Using3rdPersonMouseCam()){
 		CPed *player = FindPlayerPed();
+#if defined ANDROID
+		// BR mobile: the stick steers the ped, the camera does not.
+		if (g_touchControlsActive)
+			player = nullptr;
+#endif
 		if(player && player->CanStrafeOrMouseControl()){
 			float Heading = Front.Heading();
 			((CPed*)TheCamera.pTargetEntity)->m_fRotationCur = Heading;

@@ -19,6 +19,10 @@
 
 TouchPadState g_TouchState = {};
 
+// See TouchControls.h -- when the on-screen controls drive the player, the
+// stick steers the ped and the camera no longer dictates its heading.
+bool g_touchControlsActive = false;
+
 // Keep in sync with TouchControlsView.BTN_* constants.
 enum {
 	BTN_CIRCLE = 0,

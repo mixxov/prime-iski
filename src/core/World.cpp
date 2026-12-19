@@ -77,6 +77,18 @@ CWorld::Add(CEntity *ent)
 			float minZ = ground + veh->GetDistanceFromCentreOfMassToBaseOfModel() + 0.05f;
 			if (pos.z < minZ)
 				veh->SetPosition(pos.x, pos.y, minZ);
+		} else {
+			// The spawn point was not over any ground (e.g. the path node
+			// sits above a bridge or the collision is a separate object).
+			// Look for the closest surface below as a fallback, so the car
+			// does not drop through the world.
+			bool foundBelow = false;
+			float groundBelow = FindGroundZFor3DCoord(pos.x, pos.y, pos.z - 2.0f, &foundBelow);
+			if (foundBelow) {
+				float minZ = groundBelow + veh->GetDistanceFromCentreOfMassToBaseOfModel() + 0.05f;
+				if (pos.z < minZ)
+					veh->SetPosition(pos.x, pos.y, minZ);
+			}
 		}
 	}
 

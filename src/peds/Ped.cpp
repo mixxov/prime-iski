@@ -20,6 +20,9 @@
 #include "ZoneCull.h"
 #include "Population.h"
 #include "Pad.h"
+#if defined ANDROID
+#include "TouchControls.h"
+#endif
 #include "Phones.h"
 #include "TrafficLights.h"
 #include "CopPed.h"
@@ -2460,6 +2463,14 @@ CPed::ProcessControl(void)
 							m_fRotationDest = CGeneral::GetRadianAngleBetweenPoints(0.0f, 0.0f, -padWalkX, padWalkY);
 							m_fRotationDest -= TheCamera.Orientation;
 							m_fRotationDest = CGeneral::LimitRadianAngle(m_fRotationDest);
+#if defined ANDROID
+							// BR mobile: the stick points where the ped walks in
+							// world space, so turn relative to the current
+							// heading instead of storing a camera-relative
+							// delta as an absolute heading.
+							if (g_touchControlsActive)
+								m_fRotationDest = m_fRotationCur + m_fRotationDest;
+#endif
 							m_fRotationCur = m_fRotationDest;
 							SetHeading(m_fRotationCur);
 						}

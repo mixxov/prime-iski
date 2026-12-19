@@ -50,6 +50,15 @@ struct TouchPadState
 
 extern TouchPadState g_TouchState;
 
+// True while the on-screen touch controls drive the player.
+//
+// It changes two things in the engine:
+//   - the movement stick steers the ped (like GTA SA mobile) instead of the
+//     ped being glued to the camera direction (PC mouse-camera behaviour);
+//   - the camera no longer forces the ped's heading, so dragging the camera
+//     only turns the view.
+extern bool g_touchControlsActive;
+
 #endif
 
 #endif //REVC_TOUCHCONTROLS_H

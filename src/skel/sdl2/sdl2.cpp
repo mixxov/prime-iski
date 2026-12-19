@@ -1946,6 +1946,12 @@ Java_com_revc_game_TouchControlsView_nativeIsControllerConnected(JNIEnv *env, jo
 // the actual source of truth for what each SDL_CONTROLLER_BUTTON_* ends up doing.
 void CaptureTouchPad(RwInt32 padID)
 {
+    // The on-screen controls are driving the player right now: the stick has
+    // to steer the ped (GTA SA mobile style) instead of the ped being glued
+    // to the camera direction, and the camera must not force the ped's
+    // heading either -- see g_touchControlsActive in TouchControls.h.
+    g_touchControlsActive = true;
+
     if (ControlsManager.m_bFirstCapture == false) {
         memcpy(&ControlsManager.m_OldState, &ControlsManager.m_NewState, sizeof(ControlsManager.m_NewState));
     } else {
@@ -2035,6 +2041,10 @@ void CapturePad(RwInt32 padID)
         if (padID == 0)
             CaptureTouchPad(padID);
         return;
+    } else {
+        // A real gamepad took over -- the on-screen stick no longer steers
+        // the ped, so the PC mouse-camera behaviour applies again.
+        g_touchControlsActive = false;
     }
 #endif
 
