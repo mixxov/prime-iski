@@ -144,13 +144,6 @@ static const char *const ms_aGraphicsStrings[] = {
 void
 AddGraphicsStrings(void)
 {
-	// The strings are added every time the text of the language is loaded,
-	// so they have to be replaced.
-	static bool added = false;
-	if(added)
-		return;
-	added = true;
-
 	// The texts are in UTF-8, the text system converts them into the
 	// charset of the font.
 	static const char *const texts[] = {
@@ -183,6 +176,10 @@ AddGraphicsStrings(void)
 	for(int i = 0; i < (int)(sizeof(ms_aGraphicsStrings) / sizeof(ms_aGraphicsStrings[0])) &&
 				   i < (int)(sizeof(texts) / sizeof(texts[0])); i++)
 		TheText.AddCustomString(ms_aGraphicsStrings[i], texts[i]);
+
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTEXT", "graphics strings added");
+#endif
 }
 
 void RestoreDefGraphics(int8 action) {

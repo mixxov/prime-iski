@@ -32,8 +32,16 @@ CText::LoadCustomStrings(void)
 	// the loader.
 	ClearCustomStrings();
 
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTEXT", "custom string loader: %p", (void*)s_pCustomStringLoader);
+#endif
+
 	if(s_pCustomStringLoader)
 		s_pCustomStringLoader();
+
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTEXT", "custom strings: %d", m_nNumCustomStrings);
+#endif
 }
 
 CText::CText(void)
