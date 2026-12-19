@@ -605,6 +605,8 @@ psSelectDevice()
         RwInt32 bestWidth = -1;
         RwInt32 bestHeight = -1;
         RwInt32 bestDepth = -1;
+        RwInt32 fallbackFsMode = -1;
+        RwInt32 fallbackArea = -1;
 #ifdef ANDROID
         __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: want %dx%dx%d, numModes=%d",
             (int)FrontEndMenuManager.m_nPrefsWidth, (int)FrontEndMenuManager.m_nPrefsHeight,
@@ -621,12 +623,34 @@ psSelectDevice()
             if (!(vm.flags & rwVIDEOMODEEXCLUSIVE)){
                 bestWndMode = GcurSelVM;
             } else {
+                // Remember the biggest exclusive mode as a fallback: the
+                // "must fit inside the requested size" test below is strict
+                // about both axes, and a mode whose width/height are swapped
+                // relative to the requested ones (which is what SDL reports
+                // while the activity is still in portrait) never matches.
+                // Failing the whole RenderWare init over that is a much
+                // worse outcome than running at a slightly different size.
+                RwInt32 area = vm.width * vm.height;
+                if (area > fallbackArea) {
+                    fallbackArea = area;
+                    fallbackFsMode = GcurSelVM;
+                }
+
                 // try the largest one that isn't larger than what we wanted
-                if(vm.width >= bestWidth && vm.width <= FrontEndMenuManager.m_nPrefsWidth &&
-                   vm.height >= bestHeight && vm.height <= FrontEndMenuManager.m_nPrefsHeight &&
+                // (the mode may be listed rotated, so accept either axis order)
+                bool fitsDirect = vm.width  >= bestWidth  && vm.width  <= FrontEndMenuManager.m_nPrefsWidth &&
+                                  vm.height >= bestHeight && vm.height <= FrontEndMenuManager.m_nPrefsHeight;
+                bool fitsRotated = vm.height >= bestWidth  && vm.height <= FrontEndMenuManager.m_nPrefsWidth &&
+                                   vm.width  >= bestHeight && vm.width  <= FrontEndMenuManager.m_nPrefsHeight;
+                if((fitsDirect || fitsRotated) &&
                    vm.depth >= bestDepth && vm.depth <= FrontEndMenuManager.m_nPrefsDepth){
-                    bestWidth = vm.width;
-                    bestHeight = vm.height;
+                    if(fitsDirect){
+                        bestWidth  = vm.width;
+                        bestHeight = vm.height;
+                    } else {
+                        bestWidth  = vm.height;
+                        bestHeight = vm.width;
+                    }
                     bestDepth = vm.depth;
                     bestFsMode = GcurSelVM;
                 }
@@ -634,12 +658,26 @@ psSelectDevice()
         }
 
         if(bestFsMode < 0){
-            printf("WARNING: Cannot find desired video mode, selecting device cancelled\n");
+            if (fallbackFsMode >= 0) {
+                RwVideoMode fvm;
+                RwEngineGetVideoModeInfo(&fvm, fallbackFsMode);
+                printf("WARNING: No video mode matches the requested %dx%dx%d, using %dx%dx%d instead\n",
+                    (int)FrontEndMenuManager.m_nPrefsWidth, (int)FrontEndMenuManager.m_nPrefsHeight,
+                    (int)FrontEndMenuManager.m_nPrefsDepth,
+                    (int)fvm.width, (int)fvm.height, (int)fvm.depth);
 #ifdef ANDROID
-            __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: cannot find desired video mode (want %dx%dx%d)",
-                (int)FrontEndMenuManager.m_nPrefsWidth, (int)FrontEndMenuManager.m_nPrefsHeight, (int)FrontEndMenuManager.m_nPrefsDepth);
+                __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: falling back to mode %d (%dx%dx%d)",
+                    (int)fallbackFsMode, (int)fvm.width, (int)fvm.height, (int)fvm.depth);
 #endif
-            return FALSE;
+                bestFsMode = fallbackFsMode;
+            } else {
+                printf("WARNING: Cannot find desired video mode, selecting device cancelled\n");
+#ifdef ANDROID
+                __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: cannot find desired video mode (want %dx%dx%d)",
+                    (int)FrontEndMenuManager.m_nPrefsWidth, (int)FrontEndMenuManager.m_nPrefsHeight, (int)FrontEndMenuManager.m_nPrefsDepth);
+#endif
+                return FALSE;
+            }
         }
         GcurSelVM = bestFsMode;
 
@@ -1427,6 +1465,23 @@ main(int argc, char *argv[])
 
 #ifdef USE_CUSTOM_ALLOCATOR
     InitMemoryMgr();
+#endif
+
+#if defined ANDROID
+    // The manifest already locks GameActivity to sensorLandscape, but SDL
+    // sets its own requested orientation at window-creation time (see
+    // SDLActivity.setOrientationBis(), called via JNI) based on this hint.
+    // With no hint at all it falls back to SCREEN_ORIENTATION_FULL_USER (or
+    // guesses from window w/h), which can override the manifest's lock back
+    // to portrait -- this was setting it, not the manifest failing.
+    //
+    // This matters for more than the window: SDL's display-mode list is
+    // queried in the orientation the activity is currently in. In portrait,
+    // SDL reports the native mode as 1080x2460 (width/height swapped
+    // relative to landscape), so psSelectDevice()'s "the mode must fit
+    // inside the requested WxH" check rejects every mode and the whole
+    // RenderWare init fails with rsSELECTDEVICE == rsEVENTERROR.
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
 
     struct sigaction act;
