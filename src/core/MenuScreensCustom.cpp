@@ -204,6 +204,8 @@ AddGraphicsStrings(void)
 		"FED_WLM",	// the lightmaps
 		"FED_RGL",	// the road gloss
 		"FED_VPL",	// the vehicle pipeline
+		"FED_MFX",	// the MatFX vehicle pipeline
+		"FED_NEO",	// the Neo vehicle pipeline
 		"FED_AAS",	// the antialiasing
 		"FEC_FRC",	// the free camera
 		"FEM_CSB",	// the cutscene borders
@@ -214,7 +216,6 @@ AddGraphicsStrings(void)
 		"FEDSSC1",	// the first controller
 		"FEDSSC2",	// the second controller
 		"FEDSAS3",	// the third controller
-		"FED_AAS",	// the antialiasing
 	};
 	static const char *const missingTexts[] = {
 		"Полный экран",
@@ -238,6 +239,8 @@ AddGraphicsStrings(void)
 		"Замки освещения",
 		"Блик дорог",
 		"Движок автомобиля",
+		"Классический",
+		"Нео",
 		"Сглаживание",
 		"Свободная камера",
 		"Рамка катсцены",
@@ -248,7 +251,6 @@ AddGraphicsStrings(void)
 		"Первый контроллер",
 		"Второй контроллер",
 		"Третий контроллер",
-		"Сглаживание",
 	};
 
 	for(int i = 0; i < (int)(sizeof(missingKeys) / sizeof(missingKeys[0])) &&
