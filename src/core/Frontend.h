@@ -226,6 +226,9 @@ enum eMenuScreen
 
 #ifdef GRAPHICS_MENU_OPTIONS
 	MENUPAGE_GRAPHICS_SETTINGS,
+	// The new graphics settings of PRIME ROLEPLAY: the graphics mode and
+	// the individual options of the advanced mode.
+	MENUPAGE_PRIME_GRAPHICS,
 #endif
 #ifdef DETECT_JOYSTICK_MENU
 	MENUPAGE_DETECT_JOYSTICK,

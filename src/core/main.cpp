@@ -1235,6 +1235,14 @@ bool gbRenderVehicles = true;
 bool gbRenderWorld0 = true;
 bool gbRenderWorld1 = true;
 bool gbRenderWorld2 = true;
+#endif
+
+// These are controlled by the graphics settings. The shadows and the
+// coronas are the most expensive effects of the game, so they are the
+// first ones to go when the simple graphics mode is used.
+bool gbDrawShadows = true;
+bool gbRenderCoronas = true;
+bool gbRenderReflections = true;
 
 void
 MattRenderScene(void)
@@ -1253,7 +1261,8 @@ if(gbRenderWorld0)
 	CRenderer::RenderWorld(0);	// roads
 	// CMattRenderer::ResetRenderStates
 	/// CRenderer::PreRender();	// has to be called before BeginUpdate because of cutscene shadows
-	CCoronas::RenderReflections();
+	if(gbRenderReflections)
+		CCoronas::RenderReflections();
 if(gbRenderWorld1)
 	CRenderer::RenderWorld(1);	// opaque
 if(gbRenderRoads)
@@ -1336,22 +1345,26 @@ if(gbRenderFadingInEntities)
 	// actual effects here
 
 	// from above
-	CShadows::RenderStaticShadows();
-	CShadows::RenderStoredShadows();
+	if(gbDrawShadows) {
+		CShadows::RenderStaticShadows();
+		CShadows::RenderStoredShadows();
+	}
 	CSkidmarks::Render();
 	CRubbish::Render();
 
 	CGlass::Render();
 	// CMattRenderer::ResetRenderStates
 	DefinedState();
-	CCoronas::RenderSunReflection();
+	if(gbRenderReflections)
+		CCoronas::RenderSunReflection();
 	CWeather::RenderRainStreaks();
 	// CWeather::AddSnow
 	CWaterCannons::Render();
 	CAntennas::Render();
 	CSpecialFX::Render();
 	CRopes::Render();
-	CCoronas::Render();
+	if(gbRenderCoronas)
+		CCoronas::Render();
 	CParticle::Render();
 	CPacManPickups::Render();
 	CWeaponEffects::Render();
@@ -1375,7 +1388,8 @@ RenderScene(void)
 	CClouds::Render();
 	DoRWRenderHorizon();
 	CRenderer::RenderRoads();
-	CCoronas::RenderReflections();
+	if(gbRenderReflections)
+		CCoronas::RenderReflections();
 	CRenderer::RenderEverythingBarRoads();
 	RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLNONE);
 	CWaterLevel::RenderWater();
@@ -1386,7 +1400,8 @@ RenderScene(void)
 	CRenderer::RenderFadingInEntities();
 	RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLNONE);
 	CWeather::RenderRainStreaks();
-	CCoronas::RenderSunReflection();
+	if(gbRenderReflections)
+		CCoronas::RenderSunReflection();
 	POP_RENDERGROUP();
 }
 
@@ -1419,12 +1434,15 @@ RenderEffects(void)
 	CWaterCannons::Render();
 	CSpecialFX::Render();
 	CRopes::Render();
-	CShadows::RenderStaticShadows();
-	CShadows::RenderStoredShadows();
+	if(gbDrawShadows) {
+		CShadows::RenderStaticShadows();
+		CShadows::RenderStoredShadows();
+	}
 	CSkidmarks::Render();
 	CAntennas::Render();
 	CRubbish::Render();
-	CCoronas::Render();
+	if(gbRenderCoronas)
+		CCoronas::Render();
 	CParticle::Render();
 	CPacManPickups::Render();
 	CWeaponEffects::Render();

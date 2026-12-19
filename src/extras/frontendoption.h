@@ -86,6 +86,12 @@ void FrontendOptionAddDynamic(const char* gxtKey, uint16 x, uint16 y, uint8 alig
 
 // lineHeight = 0 means game will use MENU_DEFAULT_LINE_HEIGHT
 uint8 FrontendScreenAdd(const char* gxtKey, int prevPage, int lineHeight, bool showLeftRightHelper, ReturnPrevPageFunc returnPrevPageFunc = nil);
+
+#ifdef GRAPHICS_MENU_OPTIONS
+// Adds the texts of the graphics settings of PRIME ROLEPLAY to the text
+// system.
+void AddGraphicsStrings(void);
+#endif
 #endif
 
 #endif // __GTA_FRONTENDOPTION_H__

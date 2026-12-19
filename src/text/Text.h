@@ -85,6 +85,18 @@ class CText
 	bool bIsMissionTextLoaded;
 	char szMissionTableName[8];
 	CMissionTextOffsets MissionTextOffsets;
+
+	// The strings that were added by the game itself, for example the
+	// labels of the new graphics settings. They are searched before the
+	// text of the language file, so a key of the language file can be
+	// replaced as well.
+	struct CCustomString {
+		char key[9];
+		wchar *text;
+	};
+	CCustomString *m_aCustomStrings;
+	int m_nNumCustomStrings;
+	int m_nMaxCustomStrings;
 public:
 	CText(void);
 	void Load(void);
@@ -95,6 +107,22 @@ public:
 	void GetNameOfLoadedMissionText(char *outName);
 	void ReadChunkHeader(ChunkHeader *buf, int32 file, size_t *bytes_read);
 	void LoadMissionText(char *MissionTableName);
+
+	// Adds a string under the given key. The text is expected to be in
+	// UTF-8, it is converted into the charset of the font.
+	void AddCustomString(const char *key, const char *text);
+
+	// Removes all the custom strings.
+	void ClearCustomStrings(void);
+
+	// Registers a function that adds the custom strings of the game. It is
+	// called every time the text of the language is loaded.
+	typedef void (*CustomStringLoader)(void);
+	static void RegisterCustomStringLoader(CustomStringLoader loader);
+
+private:
+	static CustomStringLoader s_pCustomStringLoader;
+	void LoadCustomStrings(void);
 };
 
 extern CText TheText;

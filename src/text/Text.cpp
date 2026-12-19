@@ -1,6 +1,10 @@
 #include "common.h"
 
+#include <cstdlib>
+#include <cstring>
+
 #include "FileMgr.h"
+#include "FontCharset.h"
 #ifdef MORE_LANGUAGES
 #include "Game.h"
 #endif
@@ -13,6 +17,25 @@ wchar WideErrorString[25];
 
 CText TheText;
 
+CText::CustomStringLoader CText::s_pCustomStringLoader = nil;
+
+void
+CText::RegisterCustomStringLoader(CustomStringLoader loader)
+{
+	s_pCustomStringLoader = loader;
+}
+
+void
+CText::LoadCustomStrings(void)
+{
+	// The strings of the old language have to go, they are added again by
+	// the loader.
+	ClearCustomStrings();
+
+	if(s_pCustomStringLoader)
+		s_pCustomStringLoader();
+}
+
 CText::CText(void)
 {
 	encoding = 'e';
@@ -20,6 +43,9 @@ CText::CText(void)
 	bIsMissionTextLoaded = false;
 	memset(szMissionTableName, 0, sizeof(szMissionTableName));
 	memset(WideErrorString, 0, sizeof(WideErrorString));
+	m_aCustomStrings = nil;
+	m_nNumCustomStrings = 0;
+	m_nMaxCustomStrings = 0;
 }
 
 void
@@ -102,6 +128,11 @@ CText::Load(void)
 	keyArray.Update(data.chars);
 	CFileMgr::CloseFile(file);
 	CFileMgr::SetDir("");
+
+	// The strings of the game itself have to be added every time the text
+	// of the language is loaded, because the language can change while the
+	// game is running.
+	LoadCustomStrings();
 }
 
 void
@@ -119,6 +150,13 @@ CText::Unload(void)
 wchar*
 CText::Get(const char *key)
 {
+	// The strings of the game itself win over the language file, so a new
+	// screen can use a label that the language file does not have.
+	for(int i = 0; i < m_nNumCustomStrings; i++) {
+		if(strncmp(m_aCustomStrings[i].key, key, 8) == 0)
+			return m_aCustomStrings[i].text;
+	}
+
 	uint8 result = false;
 #if defined (FIX_BUGS) || defined(FIX_BUGS_64)
 	wchar *outstr = keyArray.Search(key, data.chars, &result);
@@ -133,6 +171,61 @@ CText::Get(const char *key)
 		outstr = mission_keyArray.Search(key, &result);
 #endif
 	return outstr;
+}
+
+void
+CText::AddCustomString(const char *key, const char *text)
+{
+	if(key == nil || text == nil)
+		return;
+
+	// Replace the string when the key is already known.
+	int slot = -1;
+	for(int i = 0; i < m_nNumCustomStrings; i++) {
+		if(m_aCustomStrings[i].text == nil) {
+			if(slot < 0)
+				slot = i;
+			continue;
+		}
+		if(strncmp(m_aCustomStrings[i].key, key, 8) == 0) {
+			slot = i;
+			break;
+		}
+	}
+
+	size_t len = strlen(text);
+	wchar *unicode = (wchar*)malloc((len + 1) * sizeof(wchar));
+	// The text is UTF-8, but the font expects the CP1251 byte values of the
+	// Russian charset.
+	std::string ascii = ToFontChars(std::string(text));
+	for(size_t i = 0; i < ascii.size(); i++)
+		unicode[i] = (wchar)(unsigned char)ascii[i];
+	unicode[ascii.size()] = 0;
+
+	// Find the free slot of the string we have to replace, or make room for
+	// a new one.
+	if(slot < 0) {
+		if(m_nNumCustomStrings >= m_nMaxCustomStrings) {
+			int newMax = m_nMaxCustomStrings ? m_nMaxCustomStrings * 2 : 32;
+			m_aCustomStrings = (CCustomString*)realloc(m_aCustomStrings, newMax * sizeof(CCustomString));
+			m_nMaxCustomStrings = newMax;
+		}
+		slot = m_nNumCustomStrings++;
+	}
+
+	strncpy(m_aCustomStrings[slot].key, key, 8);
+	m_aCustomStrings[slot].key[8] = 0;
+	m_aCustomStrings[slot].text = unicode;
+}
+
+void
+CText::ClearCustomStrings(void)
+{
+	for(int i = 0; i < m_nNumCustomStrings; i++) {
+		free(m_aCustomStrings[i].text);
+		m_aCustomStrings[i].text = nil;
+	}
+	m_nNumCustomStrings = 0;
 }
 
 wchar UpperCaseTable[128] = {

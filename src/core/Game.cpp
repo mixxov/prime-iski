@@ -37,6 +37,7 @@
 #include "Font.h"
 #include "Frontend.h"
 #include "frontendoption.h"
+#include "Text.h"
 #include "GameLogic.h"
 #include "Garages.h"
 #include "GenericGameStorage.h"
@@ -185,6 +186,11 @@ CGame::InitialiseOnceBeforeRW(void)
 	// Not needed here but may be needed in future
 	// if (numCustomFrontendOptions == 0 && numCustomFrontendScreens == 0)
 	CustomFrontendOptionsPopulate();
+	// The texts of the new menus are added to the text system, they have to
+	// be registered before the text of the language is loaded.
+#ifdef GRAPHICS_MENU_OPTIONS
+	TheText.RegisterCustomStringLoader(AddGraphicsStrings);
+#endif
 #endif
 	return true;
 }

@@ -69,6 +69,11 @@ extern bool gbNewRenderer;
 bool FredIsInFirstPersonCam(void);
 #endif
 
+// Controlled by the graphics settings.
+extern bool gbDrawShadows;
+extern bool gbRenderCoronas;
+extern bool gbRenderReflections;
+
 #ifdef DRAW_GAME_VERSION_TEXT
 extern bool gbDrawVersionText;
 #endif

@@ -18,6 +18,7 @@
 #include "MBlur.h"
 #include "postfx.h"
 #include "custompipes.h"
+#include "GraphicsSettings.h"
 #include "RwHelper.h"
 #include "Text.h"
 #include "Streaming.h"
@@ -105,6 +106,85 @@
 const char *filterNames[] = { "FEM_NON", "FEM_SIM", "FEM_NRM", "FEM_MOB" };
 const char *off_on[] = { "FEM_OFF", "FEM_ON" };
 
+// The graphics settings of PRIME ROLEPLAY.
+//
+// The screen has two parts: the graphics mode at the top and the individual
+// options below it. The options are only used in the advanced mode, in the
+// simple mode the values of the mode are used.
+//
+// The texts of the new options are added to the text system at runtime, so
+// they are available in every language.
+static const char *const ms_aGraphicsStrings[] = {
+	"PRIMGFX",	// the title of the screen
+	"PRGMODE",	// the graphics mode
+	"PRGSIMP",	// the simple mode
+	"PRGADV",	// the advanced mode
+	"PRGDIST",	// the draw distance
+	"PRGLO",	// low
+	"PRGME",	// medium
+	"PRGHI",	// high
+	"PRGSHAD",	// the shadows
+	"PRGCOR",	// the coronas
+	"PRGREF",	// the reflections
+	"PRGMBL",	// the motion blur
+	"PRGCFIL",	// the colour filter
+	"PRGRIM",	// the rim light
+	"PRGLMAP",	// the lightmaps
+	"PRGGLOS",	// the road gloss
+	"PRGPIPE",	// the vehicle pipeline
+	"PRGCLAS",	// the classic pipeline
+	"PRGNEOP",	// the Neo pipeline
+	"PRGSHIN",	// the shininess of the vehicles
+	"PRGSPEC",	// the specularity of the vehicles
+	"PRGRIML",	// the strength of the rim light
+	"PRGLMAPL",// the strength of the lightmaps
+	"PRGGLOSL",// the strength of the gloss
+};
+
+void
+AddGraphicsStrings(void)
+{
+	// The strings are added every time the text of the language is loaded,
+	// so they have to be replaced.
+	static bool added = false;
+	if(added)
+		return;
+	added = true;
+
+	// The texts are in UTF-8, the text system converts them into the
+	// charset of the font.
+	static const char *const texts[] = {
+		"Настройки графики",	// Настройки графики
+		"Режим графики",	// Режим графики
+		"Простой",	// Отс��очный
+		"Расширенный",	// Расширенный
+		"Дальность отрисовки",	// Дальность отрисовки
+		"Низкая",	// Низкая
+		"Средняя",	// Средняя
+		"Высокая",	// Высокая
+		"Тени",	// Тени
+		"Ореолы",	// Ореолы
+		"Отражения",	// Отражения
+		"Размытие движения",	// Размытие движения
+		"Цветовой фильтр",	// Цветовой фильтр
+		"Контровой свет",	// Контровой свет
+		"Замки освещения",	// Замки освещения
+		"Блик дорог",	// Блик дорог
+		"Движок автомобиля",	// Движок автомобиля
+		"Классический",	// Классический
+		"Нео",	// Нео
+		"Блик авто",	// Блик авто
+		"Блик авто",	// Блик авто
+		"Сила контрового света",	// Сила контрового света
+		"Сила замков",	// Сила замков
+		"Сила блика",	// Сила блика
+	};
+
+	for(int i = 0; i < (int)(sizeof(ms_aGraphicsStrings) / sizeof(ms_aGraphicsStrings[0])) &&
+				   i < (int)(sizeof(texts) / sizeof(texts[0])); i++)
+		TheText.AddCustomString(ms_aGraphicsStrings[i], texts[i]);
+}
+
 void RestoreDefGraphics(int8 action) {
 	if (action != FEOPTION_ACTION_SELECT)
 		return;
@@ -136,6 +216,39 @@ void RestoreDefGraphics(int8 action) {
 		CMBlur::BlurOn = false;
 		FrontEndMenuManager.SaveSettings();
 	#endif
+}
+
+// The names of the values of the new graphics options.
+static const char *primeGraphicsModeNames[] = { "PRGSIMP", "PRGADV" };
+static const char *primeGraphicsDistanceNames[] = { "PRGLO", "PRGME", "PRGHI" };
+static const char *primeGraphicsPipelineNames[] = { "PRGCLAS", "PRGNEOP" };
+
+// The graphics mode was changed: the presets of the new mode are applied.
+void PrimeGraphicsModeChanged(int8 before, int8 after) {
+	CGraphicsSettings::SetMode(after);
+}
+
+// One of the individual options was changed.
+void PrimeGraphicsOptionChanged(int8 before, int8 after) {
+	CGraphicsSettings::Apply();
+}
+
+// One of the sliders was changed.
+void PrimeGraphicsFloatOptionChanged(float before, float after) {
+	CGraphicsSettings::Apply();
+}
+
+// Puts the settings of the current mode back to their defaults.
+void RestoreDefPrimeGraphics(int8 action) {
+	if (action != FEOPTION_ACTION_SELECT)
+		return;
+
+	CGraphicsSettings::RestoreDefaults();
+}
+
+void PrimeGraphicsGoBack() {
+	FrontEndMenuManager.m_nDisplayMSAALevel = FrontEndMenuManager.m_nPrefsMSAALevel;
+	FrontEndMenuManager.SaveSettings();
 }
 
 void RestoreDefDisplay(int8 action) {
@@ -786,7 +899,29 @@ CMenuScreenCustom aScreens[] = {
 		MENUACTION_TRAILS,		"FED_TRA", { nil, SAVESLOT_NONE, MENUPAGE_GRAPHICS_SETTINGS }, 0, 0, MENUALIGN_LEFT,
 #endif
 		// re3.cpp inserts here pipeline selectors if neo/neo.txd exists and EXTENDED_PIPELINES defined
+		MENUACTION_CHANGEMENU,	"PRIMGFX", { nil, SAVESLOT_NONE, MENUPAGE_PRIME_GRAPHICS }, 0, 0, MENUALIGN_LEFT,
 		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefGraphics) }, 320, 0, MENUALIGN_CENTER,
+		MENUACTION_GOBACK,		"FEDS_TB", {nil, SAVESLOT_NONE, MENUPAGE_NONE}, 320, 0, MENUALIGN_CENTER,
+	},
+
+	// MENUPAGE_PRIME_GRAPHICS
+	// The graphics settings of PRIME ROLEPLAY. The mode at the top decides
+	// whether the options below it are used at all.
+	{ "PRIMGFX", MENUPAGE_GRAPHICS_SETTINGS, new CCustomScreenLayout({40, 78, 25, true, true}), PrimeGraphicsGoBack,
+		MENUACTION_CFO_SELECT,	"PRGMODE", { new CCFOSelect((int8*)&CGraphicsSettings::m_nGraphicsMode, "Graphics", "GraphicsMode", primeGraphicsModeNames, ARRAY_SIZE(primeGraphicsModeNames), false, PrimeGraphicsModeChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGDIST", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_DRAW_DISTANCE], "Graphics", "DrawDistance", primeGraphicsDistanceNames, ARRAY_SIZE(primeGraphicsDistanceNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGSHAD", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_SHADOWS], "Graphics", "Shadows", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGCOR", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_CORONAS], "Graphics", "Coronas", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGREF", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_REFLECTIONS], "Graphics", "Reflections", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGMBL", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_MOTION_BLUR], "Graphics", "MotionBlur", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGCFIL", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_COLOUR_FILTER], "Graphics", "ColourFilter", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGRIM", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_RIM_LIGHT], "Graphics", "RimLight", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGLMAP", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_LIGHTMAPS], "Graphics", "Lightmaps", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGGLOS", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_ROAD_GLOSS], "Graphics", "RoadGloss", off_on, 2, false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SELECT,	"PRGPIPE", { new CCFOSelect((int8*)&CGraphicsSettings::m_aOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_PIPELINE], "Graphics", "VehiclePipeline", primeGraphicsPipelineNames, ARRAY_SIZE(primeGraphicsPipelineNames), false, PrimeGraphicsOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SLIDER,	"PRGSHIN", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_SHININESS], "Graphics", "VehicleShininess", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_SLIDER,	"PRGSPEC", { new CCFOSlider(&CGraphicsSettings::m_aFloatOptions[CGraphicsSettings::GRAPHICS_OPT_VEHICLE_SPECULARITY], "Graphics", "VehicleSpecularity", 0.0f, 1.0f, PrimeGraphicsFloatOptionChanged) }, 0, 0, MENUALIGN_LEFT,
+		MENUACTION_CFO_DYNAMIC,	"FET_DEF", { new CCFODynamic(nil, nil, nil, nil, RestoreDefPrimeGraphics) }, 320, 0, MENUALIGN_CENTER,
 		MENUACTION_GOBACK,		"FEDS_TB", {nil, SAVESLOT_NONE, MENUPAGE_NONE}, 320, 0, MENUALIGN_CENTER,
 	},
 #endif

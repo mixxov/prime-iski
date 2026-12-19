@@ -39,6 +39,7 @@
 #include "MBlur.h"
 #include "postfx.h"
 #include "custompipes.h"
+#include "GraphicsSettings.h"
 #include "MemoryHeap.h"
 #include "FileMgr.h"
 #include "Camera.h"
@@ -607,6 +608,12 @@ bool LoadINISettings()
 	CPopulation::MaxNumberOfPedsInUse = DEFAULT_MAX_NUMBER_OF_PEDS * CIniFile::PedNumberMultiplier;
 	CPopulation::MaxNumberOfPedsInUseInterior = DEFAULT_MAX_NUMBER_OF_PEDS_INTERIOR * CIniFile::PedNumberMultiplier;
 	CCarCtrl::MaxNumberOfCarsInUse = DEFAULT_MAX_NUMBER_OF_CARS * CIniFile::CarNumberMultiplier;
+#endif
+
+#ifdef GRAPHICS_MENU_OPTIONS
+	// The graphics settings of PRIME ROLEPLAY were read by the frontend
+	// options loop above, they have to be applied now.
+	CGraphicsSettings::Apply();
 #endif
 
 	return true;
