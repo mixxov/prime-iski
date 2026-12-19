@@ -64,7 +64,7 @@ void DrawOverlay(CPlayerPed *player, bool visible)
 		return;
 
 	// BR btx artwork is RGBA; the HUD font path leaves alpha blending off.
-	RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
+	RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)FALSE);
 	RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
 	RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
 
@@ -75,8 +75,8 @@ void DrawOverlay(CPlayerPed *player, bool visible)
 	const float barX = SCREEN_SCALE_FROM_RIGHT(48.0f);
 	const float gap = SCREEN_SCALE_X(8.0f);
 
-	// Background arcs and the filled portion (bottom-up).
-	DrawTex(Tex("hud2_scale_bg"), barX, barY, barX + barW, barY + barH, white);
+	// Only the filled arcs are drawn: hud2_scale_bg has an opaque white plate
+	// in this renderer, so painting it would cover the game behind the HUD.
 	float hp = player->m_fHealth / 100.0f;
 	if (hp < 0.0f) hp = 0.0f;
 	if (hp > 1.0f) hp = 1.0f;
