@@ -176,10 +176,6 @@ AddGraphicsStrings(void)
 	for(int i = 0; i < (int)(sizeof(ms_aGraphicsStrings) / sizeof(ms_aGraphicsStrings[0])) &&
 				   i < (int)(sizeof(texts) / sizeof(texts[0])); i++)
 		TheText.AddCustomString(ms_aGraphicsStrings[i], texts[i]);
-
-#ifdef ANDROID
-	__android_log_print(ANDROID_LOG_INFO, "BRTEXT", "graphics strings added");
-#endif
 }
 
 void RestoreDefGraphics(int8 action) {

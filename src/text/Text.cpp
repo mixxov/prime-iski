@@ -32,16 +32,8 @@ CText::LoadCustomStrings(void)
 	// the loader.
 	ClearCustomStrings();
 
-#ifdef ANDROID
-	__android_log_print(ANDROID_LOG_INFO, "BRTEXT", "custom string loader: %p", (void*)s_pCustomStringLoader);
-#endif
-
 	if(s_pCustomStringLoader)
 		s_pCustomStringLoader();
-
-#ifdef ANDROID
-	__android_log_print(ANDROID_LOG_INFO, "BRTEXT", "custom strings: %d", m_nNumCustomStrings);
-#endif
 }
 
 CText::CText(void)
@@ -203,8 +195,8 @@ CText::AddCustomString(const char *key, const char *text)
 
 	size_t len = strlen(text);
 	wchar *unicode = (wchar*)malloc((len + 1) * sizeof(wchar));
-	// The text is UTF-8, but the font expects the CP1251 byte values of the
-	// Russian charset.
+	// The text is UTF-8, but the font expects the byte values of its own
+	// charset (the Russian font of Black Russia).
 	std::string ascii = ToFontChars(std::string(text));
 	for(size_t i = 0; i < ascii.size(); i++)
 		unicode[i] = (wchar)(unsigned char)ascii[i];

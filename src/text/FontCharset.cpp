@@ -2,55 +2,105 @@
 
 #include "FontCharset.h"
 
-// The engine font is 8-bit: characters above 127 are looked up in
-// Font.cpp's `foreign_table`, which is the GTA SA Russian charset (a CP1251
-// variant). So the text has to be converted UTF-8 -> CP1251 byte -> glyph.
+// The engine font is 8-bit. The Black Russia client ships its own Russian font
+// (MODELS/FONTS_R.TXD) whose character codes are NOT CP1251 - the client packs
+// every Cyrillic letter into its own slots:
 //
-// The table below is the CP1251 layout the Russian font expects:
+//   0x80..0x96  ->  Б В Г Д Ж З И Й Л М Н П У Ф Х Ч Ш Щ Ы Ь Э Ю Я
+//   0x97..0xAD  ->  the very same sequence again
+//   0x41 0x43 0x45 0x4B 0x4F 0x50 0x79  ->  А С Е К О Р Т
+//   0x61 0x65                            ->  А Е (the font is a caps-only font)
 //
-//   0xC0..0xFF -> uppercase/lowercase Cyrillic (А..я)
-//   0xA8..0xBF -> the Ukrainian/Belarusian extras Й І Ў Ї Є Ѕ Ї
-//   0x80..0xBF -> punctuation and Ё/ё
+// The mapping below was recovered from the Russian language file of the client
+// (TEXT/russian.gxt), where every string is stored with exactly those bytes.
 //
-// Chars the font cannot show become '?'.
+// The font has no glyph for Ц, so it falls back to '?'.
 
-// Unicode code point -> CP1251 byte (0 if the font has no glyph for it).
-uint16_t Utf8ToCp1251(uint32_t cp)
+namespace {
+// The 23 letters of the Cyrillic block the font provides, in the order of the
+// slots 0x80..0x96 (the block 0x97..0xAD repeats it).
+const uint16_t gs_aCyrillicBlock[23] = {
+	0x0411, // Б
+	0x0412, // В
+	0x0413, // Г
+	0x0414, // Д
+	0x0416, // Ж
+	0x0417, // З
+	0x0418, // И
+	0x0419, // Й
+	0x041B, // Л
+	0x041C, // М
+	0x041D, // Н
+	0x041F, // П
+	0x0423, // У
+	0x0424, // Ф
+	0x0425, // Х
+	0x0427, // Ч
+	0x0428, // Ш
+	0x0429, // Щ
+	0x042B, // Ы
+	0x042C, // Ь
+	0x042D, // Э
+	0x042E, // Ю
+	0x042F, // Я
+};
+
+// The letters the font keeps in the ASCII slots.
+const uint16_t gs_aCyrillicAscii[11] = {
+	0x0410, // А
+	0x0421, // С
+	0x0415, // Е
+	0x041A, // К
+	0x041E, // О
+	0x0420, // Р
+	0x0422, // Т
+	0x0410, // А (the lowercase slot holds the caps glyph too)
+	0x0415, // Е
+	0x0426, // Ц
+	0x0426, // Ц
+};
+const uint8_t gs_aCyrillicAsciiSlot[11] = {
+	0x41, 0x43, 0x45, 0x4B, 0x4F, 0x50, 0x79, 0x61, 0x65, 0x56, 0x76,
+};
+} // namespace
+
+// Unicode code point -> the byte the font expects (0 if the font has no glyph).
+uint16_t Utf8ToFontChar(uint32_t cp)
 {
-	// Cyrillic uppercase А..Я = U+0410..U+042F -> 0xC0..0xDF
-	if (cp >= 0x0410 && cp <= 0x042F)
-		return (uint16_t)(0xC0 + (cp - 0x0410));
-	// Cyrillic lowercase а..я = U+0430..U+044F -> 0xE0..0xFF
+	// The Cyrillic block of the font.
+	if (cp >= 0x0410 && cp <= 0x042F) {
+		for (int i = 0; i < 23; i++) {
+			if (gs_aCyrillicBlock[i] == cp)
+				return (uint16_t)(0x80 + i);
+		}
+		// The letters that live in the ASCII slots.
+		for (int i = 0; i < 11; i++) {
+			if (gs_aCyrillicAscii[i] == cp)
+				return gs_aCyrillicAsciiSlot[i];
+		}
+		return 0;
+	}
+	// The lowercase letters are drawn with the caps glyphs of the font.
 	if (cp >= 0x0430 && cp <= 0x044F)
-		return (uint16_t)(0xE0 + (cp - 0x0430));
-	// Ё U+0401 -> 0xA8, ё U+0451 -> 0xB8
-	if (cp == 0x0401) return 0xA8;
-	if (cp == 0x0451) return 0xB8;
-	// Й U+0419 -> 0xA9 (the font puts it in the punctuation block)
-	if (cp == 0x0419) return 0xA9;
-	if (cp == 0x0439) return 0xB9;
-	// Ukrainian І U+0406 -> 0xAA, Ї U+0407 -> 0xAF, Є U+0404 -> 0xAC
-	if (cp == 0x0406) return 0xAA;
-	if (cp == 0x0407) return 0xAF;
-	if (cp == 0x0404) return 0xAC;
-	// Ў U+040E -> 0xAB, Ѕ U+0405 -> 0xAD
-	if (cp == 0x040E) return 0xAB;
-	if (cp == 0x0405) return 0xAD;
-	// Ъ U+042A -> 0xAE (the font has it in the punctuation block)
-	if (cp == 0x042A) return 0xAE;
-	if (cp == 0x044A) return 0xBE;
-	// « U+00AB -> 0xAB-ish; the Russian font uses 0xAB for the left quote
-	// and 0xBB for the right one, which are already covered above.
-	if (cp == 0x00AB) return 0xAB;
-	if (cp == 0x00BB) return 0xBB;
-	// Typographic quotes and dashes the BR server sends in chat.
-	if (cp == 0x2014 || cp == 0x2013) return 0x97; // em/en dash
-	if (cp == 0x2018 || cp == 0x2019) return 0x92; // quotes
-	if (cp == 0x201C || cp == 0x201D) return 0x93; // quotes
-	if (cp == 0x2026) return 0x85;                // ellipsis
-	if (cp == 0x00A0) return ' ';                // nbsp
+		return Utf8ToFontChar(cp - 0x20);
+	// Ё and ё have no glyph.
+	if (cp == 0x0401 || cp == 0x0451)
+		return 0;
 
-	// Latin-1 range that CP1251 shares with ASCII in the 0x80..0xBF block.
+	// The punctuation the BR server sends in the chat.
+	switch (cp) {
+	case 0x2014: return 0x97; // em dash
+	case 0x2013: return 0x96; // en dash
+	case 0x2018: return 0x92; // left single quote
+	case 0x2019: return 0x92; // right single quote
+	case 0x201C: return 0x93; // left double quote
+	case 0x201D: return 0x93; // right double quote
+	case 0x2026: return 0x85; // ellipsis
+	case 0x00A0: return ' ';  // nbsp
+	default: break;
+	}
+
+	// Latin-1 punctuation the font shares with ASCII.
 	if (cp >= 0x00A1 && cp <= 0x00BF) {
 		switch (cp) {
 		case 0x00A9: return 0xA9; // (c)
@@ -115,7 +165,7 @@ std::string ToFontChars(const std::string &s)
 			out += (char)cp;
 			continue;
 		}
-		uint16_t c = Utf8ToCp1251(cp);
+		uint16_t c = Utf8ToFontChar(cp);
 		out += c ? (char)c : '?';
 	}
 	return out;
