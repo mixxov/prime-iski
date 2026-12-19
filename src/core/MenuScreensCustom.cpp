@@ -307,8 +307,13 @@ static const char *primeGraphicsDistanceNames[] = { "PRGLO", "PRGME", "PRGHI" };
 static const char *primeGraphicsPipelineNames[] = { "PRGCLAS", "PRGNEOP" };
 
 // The graphics mode was changed: the presets of the new mode are applied.
+//
+// The mode changes every option at once, so the whole set has to be written
+// to the ini file. The menu only saves the option that was changed, so
+// without this the new presets would be lost when the game is restarted.
 void PrimeGraphicsModeChanged(int8 before, int8 after) {
 	CGraphicsSettings::SetMode(after);
+	FrontEndMenuManager.SaveSettings();
 }
 
 // One of the individual options was changed.
@@ -327,6 +332,7 @@ void RestoreDefPrimeGraphics(int8 action) {
 		return;
 
 	CGraphicsSettings::RestoreDefaults();
+	FrontEndMenuManager.SaveSettings();
 }
 
 void PrimeGraphicsGoBack() {
