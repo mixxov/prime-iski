@@ -197,6 +197,9 @@ void ReplaceAtomicPipeCallback();
 bool
 CGame::InitialiseRenderWare(void)
 {
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "CGame::InitialiseRenderWare begin");
+#endif
 	CFileMgr::SetDir("");
 	ValidateVersion();
 #ifdef USE_TEXTURE_POOL

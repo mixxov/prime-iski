@@ -311,14 +311,23 @@ RsRwInitialize(void *displayID)
 	 
 	if (!RwEngineInit(psGetMemoryFunctions(), 0, rsRESOURCESDEFAULTARENASIZE))
 	{
+#ifdef ANDROID
+		__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: RwEngineInit FAILED");
+#endif
 		return (FALSE);
 	}
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: RwEngineInit ok");
+#endif
 
 	/*
 	 * Install any platform specific file systems...
 	 */
 	psInstallFileSystem();
-	
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: psInstallFileSystem ok");
+#endif
+
 	/*
 	 * Initialize debug message handling...
 	 */
@@ -329,28 +338,49 @@ RsRwInitialize(void *displayID)
 	 */
 	if (RsEventHandler(rsPLUGINATTACH, nil) == rsEVENTERROR)
 	{
+#ifdef ANDROID
+		__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: rsPLUGINATTACH FAILED");
+#endif
 		return (FALSE);
 	}
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: rsPLUGINATTACH ok");
+#endif
 
 	/*
 	 * Attach input devices...
 	 */
 	if (RsEventHandler(rsINPUTDEVICEATTACH, nil) == rsEVENTERROR)
 	{
+#ifdef ANDROID
+		__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: rsINPUTDEVICEATTACH FAILED");
+#endif
 		return (FALSE);
 	}
-	
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: rsINPUTDEVICEATTACH ok");
+#endif
+
 	openParams.displayID = displayID;
 
 	if (!RwEngineOpen(&openParams))
 	{
 		RwEngineTerm();
+#ifdef ANDROID
+		__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: RwEngineOpen FAILED");
+#endif
 		return (FALSE);
 	}
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: RwEngineOpen ok");
+#endif
 	
 	if (RsEventHandler(rsSELECTDEVICE, displayID) == rsEVENTERROR)
 	{
 		RwEngineClose();
+#ifdef ANDROID
+		__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: rsSELECTDEVICE FAILED");
+#endif
 		RwEngineTerm();
 		return (FALSE);
 	}
@@ -359,8 +389,14 @@ RsRwInitialize(void *displayID)
 	{
 		RwEngineClose();
 		RwEngineTerm();
+#ifdef ANDROID
+		__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: RwEngineStart FAILED");
+#endif
 		return (FALSE);
 	}
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "RsRwInitialize: RwEngineStart ok");
+#endif
 
 	/*
 	 * Register loaders for an image with a particular file extension...

@@ -489,6 +489,10 @@ psSelectDevice()
 
     RwBool modeFound = FALSE;
 
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: begin");
+#endif
+
     if (!useDefault)
     {
         GnumSubSystems = RwEngineGetNumSubSystems();
@@ -517,8 +521,14 @@ psSelectDevice()
     /* Set the driver to use the correct sub system */
     if (!RwEngineSetSubSystem(GcurSel))
     {
+#ifdef ANDROID
+        __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: RwEngineSetSubSystem FAILED");
+#endif
         return FALSE;
     }
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: RwEngineSetSubSystem ok (GcurSel=%d)", (int)GcurSel);
+#endif
 
 #ifdef IMPROVED_VIDEOMODE
     FrontEndMenuManager.m_nPrefsSubsystem = GcurSel;
@@ -641,8 +651,14 @@ psSelectDevice()
     * dimensions to match */
     if (!RwEngineSetVideoMode(GcurSelVM))
     {
+#ifdef ANDROID
+        __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: RwEngineSetVideoMode FAILED");
+#endif
         return FALSE;
     }
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "psSelectDevice: RwEngineSetVideoMode ok");
+#endif
     /*
     TODO
     if (vm.flags & rwVIDEOMODEEXCLUSIVE)
@@ -1452,6 +1468,9 @@ main(int argc, char *argv[])
     {
         RsEventHandler(rsPREINITCOMMANDLINE, argv[i]);
     }
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "after rsPREINITCOMMANDLINE loop");
+#endif
 
     /*
      * Parameters to be used in RwEngineOpen / rsRWINITIALISE event
@@ -1472,10 +1491,19 @@ main(int argc, char *argv[])
     {
         RsEventHandler(rsTERMINATE, nil);
 
+#ifdef ANDROID
+        __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "rsRWINITIALIZE returned ERROR");
+#endif
         return 0;
     }
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "after rsRWINITIALIZE");
+#endif
 
     psPostRWinit();
+#ifdef ANDROID
+    __android_log_print(ANDROID_LOG_INFO, "BRTRACE", "after psPostRWinit");
+#endif
 
     ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp());
 
