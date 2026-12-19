@@ -345,8 +345,17 @@ bool CGame::InitialiseOnceAfterRW(void)
 	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseOnceAfterRW: TheText.Load ok");
 #endif
 	CTimer::Initialise();
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseOnceAfterRW: CTimer ok");
+#endif
 	CTempColModels::Initialise();
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseOnceAfterRW: CTempColModels ok");
+#endif
 	mod_HandlingManager.Initialise();
+#ifdef ANDROID
+	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseOnceAfterRW: mod_HandlingManager ok");
+#endif
 	CSurfaceTable::Initialise("DATA\\SURFACE.DAT");
 #ifdef ANDROID
 	__android_log_print(ANDROID_LOG_INFO, "BRTRACE", "InitialiseOnceAfterRW: CSurfaceTable ok");

@@ -370,3 +370,9 @@ codewarrior/Debug/
 
 src/extras/GitSHA1.cpp
 vendor/librw/
+
+# Local Android build paths (machine-specific, must not be committed).
+android/launcher/local.properties
+android/launcher/.gradle/
+android/launcher/build/
+android/launcher/app/build/

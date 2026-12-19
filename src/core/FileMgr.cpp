@@ -479,8 +479,12 @@ CFileMgr::LoadFile(const char *file, uint8 *buf, int maxlen, const char *mode)
 	ssize_t n, len;
 
 	fd = myfopen(file, mode);
-	if(fd == 0)
+	if(fd == 0) {
+#if defined(ANDROID)
+		__android_log_print(ANDROID_LOG_ERROR, "BRFILE", "LoadFile failed: %s (mode %s)", file, mode);
+#endif
 		return -1;
+	}
 	len = 0;
 	do{
 		n = myfread(buf + len, 1, 0x4000, fd);
