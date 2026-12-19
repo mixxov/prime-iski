@@ -178,6 +178,82 @@ AddGraphicsStrings(void)
 	for(int i = 0; i < (int)(sizeof(ms_aGraphicsStrings) / sizeof(ms_aGraphicsStrings[0])) &&
 				   i < (int)(sizeof(texts) / sizeof(texts[0])); i++)
 		TheText.AddCustomString(ms_aGraphicsStrings[i], texts[i]);
+
+	// The language file of the client does not have every key of the vanilla
+	// game, the ones that are missing are added here. Otherwise they show up
+	// as "KEYNAME missing" in the menus.
+	static const char *const missingKeys[] = {
+		"FED_FLS",	// fullscreen
+		"FED_WND",	// windowed
+		"FEM_SCF",	// the screen mode
+		"FED_AAS",	// the antialiasing
+		"FEM_AUT",	// automatic
+		"FEM_LOW",	// low
+		"FEM_MED",	// medium
+		"FEM_HIG",	// high
+		"FEM_ISL",	// the island loading
+		"FEM_2PR",	// the two pass rendering
+		"FED_CLF",	// the colour filter
+		"FED_MBL",	// the motion blur
+		"FEM_NON",	// no filter
+		"FEM_SIM",	// simple
+		"FEM_NRM",	// normal
+		"FEM_MOB",	// mobile
+		"FED_MDL",	// the model detail
+		"FED_PRM",	// the rim light
+		"FED_WLM",	// the lightmaps
+		"FED_RGL",	// the road gloss
+		"FED_VPL",	// the vehicle pipeline
+		"FED_AAS",	// the antialiasing
+		"FEC_FRC",	// the free camera
+		"FEM_CSB",	// the cutscene borders
+		"FEM_PED",	// the pedestrians
+		"FEM_CAR",	// the cars
+		"FEC_ILU",	// the invert look
+		"FEC_TYP",	// the controller type
+		"FEDSSC1",	// the first controller
+		"FEDSSC2",	// the second controller
+		"FEDSAS3",	// the third controller
+		"FED_AAS",	// the antialiasing
+	};
+	static const char *const missingTexts[] = {
+		"Полный экран",
+		"Окно",
+		"Режим экрана",
+		"Сглаживание",
+		"Автоматически",
+		"Низкая",
+		"Средняя",
+		"Высокая",
+		"Загрузка островов",
+		"Двухпроходное освещение",
+		"Цветовой фильтр",
+		"Размытие движения",
+		"Без фильтра",
+		"Простой",
+		"Обычный",
+		"Мобильный",
+		"Детализация моделей",
+		"Контровой свет",
+		"Замки освещения",
+		"Блик дорог",
+		"Движок автомобиля",
+		"Сглаживание",
+		"Свободная камера",
+		"Рамка катсцены",
+		"Пешеходы",
+		"Машины",
+		"Инверсия обзора",
+		"Тип контроллера",
+		"Первый контроллер",
+		"Второй контроллер",
+		"Третий контроллер",
+		"Сглаживание",
+	};
+
+	for(int i = 0; i < (int)(sizeof(missingKeys) / sizeof(missingKeys[0])) &&
+				   i < (int)(sizeof(missingTexts) / sizeof(missingTexts[0])); i++)
+		TheText.AddCustomString(missingKeys[i], missingTexts[i]);
 }
 
 void RestoreDefGraphics(int8 action) {

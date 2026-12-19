@@ -78,7 +78,6 @@ public class TouchControlsView extends View {
     private static final int BTN_CHAT = 18;      // BR: open the chat input
 
     private static final long DOUBLE_TAP_MS = 350L;
-    private static final long CROUCH_HOLD_MS = 320L;
     private static final int LAYOUT_VERSION = 4; // bump when the BR layout changes
 
     private static final int CONTEXT_MENU = 0;
@@ -289,12 +288,9 @@ public class TouchControlsView extends View {
             } catch (UnsatisfiedLinkError ignored) {
             }
 
-            // Double-hold of the movement stick (finger resting still) = duck.
-            if (leftStick.pointerId != -1 && !crouchActive
-                    && SystemClock.uptimeMillis() - stickLastMoveMs > CROUCH_HOLD_MS) {
-                crouchActive = true;
-                nativeSetButton(BTN_L3, true);
-            }
+            // The crouch gesture is a double tap on the movement stick, not a
+            // hold: holding the stick still while walking is a normal thing to
+            // do and used to duck the player by accident.
             contextPoller.postDelayed(this, 200);
         }
     };
@@ -318,7 +314,11 @@ public class TouchControlsView extends View {
         @Override public void run() { nativeSetButton(BTN_SQUARE, false); }
     };
     private long stickLastMoveMs;
+    // Double tap on the movement stick = duck (GTA SA mobile style). The
+    // crouch is a toggle: the first tap ducks, the next one stands up again.
+    private long lastStickDownMs;
     private boolean crouchActive;
+    private boolean crouchToggled;
     private boolean vehicleNearby;
     private boolean flyMode;
 
@@ -1094,6 +1094,27 @@ public class TouchControlsView extends View {
         }
     }
 
+    /**
+     * A tap on the movement stick. Two taps in a row toggle the crouch: the
+     * first one ducks, the next one stands up again. A hold used to do the
+     * same, but that made the player duck by accident whenever the finger
+     * rested on the stick while walking.
+     */
+    private void handleStickTap() {
+        if (currentContext != CONTEXT_ON_FOOT) {
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now - lastStickDownMs < DOUBLE_TAP_MS) {
+            lastStickDownMs = 0L;
+            crouchToggled = !crouchToggled;
+            crouchActive = crouchToggled;
+            nativeSetButton(BTN_L3, crouchActive);
+        } else {
+            lastStickDownMs = now;
+        }
+    }
+
     private void handleDown(int pointerId, float x, float y) {
         if (RENDER_SCALE_UI_ENABLED && renderScaleBadgeRect.contains(x, y)) {
             showRenderScalePanel = !showRenderScalePanel;
@@ -1232,6 +1253,7 @@ public class TouchControlsView extends View {
             leftStick.pointerId = pointerId;
             leftStick.lastTouchMs = SystemClock.uptimeMillis();
             stickLastMoveMs = SystemClock.uptimeMillis();
+            handleStickTap();
             updateStick(leftStick, x, y);
             return;
         }
@@ -1287,10 +1309,9 @@ public class TouchControlsView extends View {
             leftStick.pointerId = -1;
             leftStick.knob.set(leftStick.center.x, leftStick.center.y);
             nativeSetStick(STICK_LEFT, 0f, 0f);
-            if (crouchActive) {
-                crouchActive = false;
-                nativeSetButton(BTN_L3, false);
-            }
+            // The crouch is a toggle, so releasing the stick keeps it. It is
+            // only dropped when the player ducks again or when all the input
+            // is released.
         }
         if (rightStick.pointerId == pointerId) {
             rightStick.pointerId = -1;
@@ -1318,6 +1339,7 @@ public class TouchControlsView extends View {
         }
         if (crouchActive) {
             crouchActive = false;
+            crouchToggled = false;
             nativeSetButton(BTN_L3, false);
         }
         gestureHandler.removeCallbacks(releaseJump);
@@ -1378,10 +1400,7 @@ public class TouchControlsView extends View {
 
         if (s.id == STICK_LEFT) {
             stickLastMoveMs = SystemClock.uptimeMillis();
-            if (crouchActive) {
-                crouchActive = false;
-                nativeSetButton(BTN_L3, false);
-            }
+            // The crouch is a toggle now, moving the stick does not cancel it.
         }
     }
 }
