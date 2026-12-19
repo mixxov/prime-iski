@@ -39,6 +39,9 @@
 #include "Font.h"
 #include "Pad.h"
 #include "Hud.h"
+#if defined ANDROID
+#include "TouchControlsRender.h"
+#endif
 #include "User.h"
 #include "Messages.h"
 #include "Darkel.h"
@@ -1556,6 +1559,18 @@ Render2dStuffAfterFade(void)
 	if (CDraw::FadeValue != 0)
 #endif
 	CHud::DrawAfterFade();
+
+#if defined ANDROID
+	// The on-screen touch controls are drawn by the engine itself, so they
+	// are part of the game image: they show up in screenshots, they can
+	// never drift out of sync with the HUD's own scaling, and they need no
+	// extra Android surface. This runs after the frontend menu and after
+	// the fade, so the controls are always crisp and on top of everything.
+	PUSH_RENDERGROUP("TouchControls");
+	TouchControlsRender::Draw(-1);
+	POP_RENDERGROUP();
+#endif
+
 	CFont::DrawFonts();
 	CCredits::Render();
 	POP_RENDERGROUP();

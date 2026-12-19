@@ -1,7 +1,11 @@
 //
-// JNI bridge for the on-screen virtual gamepad (TouchControlsView.java).
-// Just stores whatever the UI thread last reported; CaptureTouchPad() in
-// skel/sdl2/sdl2.cpp reads it once per frame on the game thread.
+// JNI bridge for the on-screen touch controls.
+//
+// The controls are drawn and handled natively (see
+// src/renderer/TouchControlsRender.cpp): the Java side is only a thin
+// forwarder that hands raw pointer events over. The virtual pad state
+// below is filled in by the native control code and read once per frame by
+// CaptureTouchPad() in skel/sdl2/sdl2.cpp.
 //
 
 #if defined ANDROID
@@ -9,6 +13,7 @@
 #include <jni.h>
 #include "AndroidMain.h"
 #include "TouchControls.h"
+#include "TouchControlsRender.h"
 #include "Frontend.h"
 #include "PlayerPed.h"
 #include "PlayerInfo.h"
@@ -23,7 +28,7 @@ TouchPadState g_TouchState = {};
 // stick steers the ped and the camera no longer dictates its heading.
 bool g_touchControlsActive = false;
 
-// Keep in sync with TouchControlsView.BTN_* constants.
+// Keep in sync with TouchControlsRender's button ids.
 enum {
 	BTN_CIRCLE = 0,
 	BTN_CROSS,
@@ -43,25 +48,24 @@ enum {
 	BTN_DPAD_RIGHT,
 };
 
-JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeSetStick(JNIEnv *env, jobject obj, jint stick, jfloat x, jfloat y)
+// --- the bridge the native renderer uses to drive the virtual pad --------
+
+// These are called by TouchControlsRender.cpp (the native control code).
+void TouchControlsEnterPassenger();
+void TouchControlsToggleFlyMode();
+bool TouchControlsGetFlyMode();
+bool TouchControlsHasVehicleNearby();
+void TouchControlsSkipCutscene();
+
+void TouchControlsSetAxes(float lx, float ly, float rx, float ry)
 {
-	if (stick == 0) {
-		g_TouchState.leftX = x;
-		g_TouchState.leftY = y;
-	} else {
-		g_TouchState.rightX = x;
-		g_TouchState.rightY = y;
-	}
+	g_TouchState.leftX = lx;
+	g_TouchState.leftY = ly;
+	g_TouchState.rightX = rx;
+	g_TouchState.rightY = ry;
 }
 
-JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeSetMenuMouse(JNIEnv *env, jobject obj, jfloat x, jfloat y, jboolean down)
-{
-	g_TouchState.menuMouseX = x;
-	g_TouchState.menuMouseY = y;
-	g_TouchState.menuMouseDown = down;
-}
-
-JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeSetButton(JNIEnv *env, jobject obj, jint button, jboolean pressed)
+void TouchControlsSetButton(int button, bool pressed)
 {
 	switch (button) {
 		case BTN_CIRCLE:      g_TouchState.circle = pressed; break;
@@ -84,26 +88,57 @@ JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeSetButton(JNIEnv *env, j
 	}
 }
 
-// The SALTAR button calls this directly instead of simulating a Cross press.
-// CCutsceneMgr::Update()'s own skip check additionally requires
-// TheCamera.Cams[...].Mode == CCam::MODE_FLYBY and ms_cutsceneLoadStatus ==
-// CUTSCENE_LOADING_0 to even look at input that frame, on top of routing
-// through CPad's OldState/NewState edge detection -- too many ways for a
-// synthetic press to land on the wrong frame and be missed. Call the actual
-// skip function ourselves; the only thing worth preserving from that check
-// is not skipping the finale, which is deliberately not skippable.
-extern "C" JNIEXPORT void JNICALL
-Java_com_revc_game_TouchControlsView_nativeSkipCutscene(JNIEnv *env, jobject obj)
+void TouchControlsSetMenuMouse(float x, float y, bool down)
 {
-	if (!CCutsceneMgr::IsRunning())
-		return;
-	if (!CGeneral::faststricmp(CCutsceneMgr::GetCutsceneName(), "finale"))
-		return; // faststricmp returns false when the strings match
-
-	CCutsceneMgr::FinishCutscene();
+	g_TouchState.menuMouseX = x;
+	g_TouchState.menuMouseY = y;
+	g_TouchState.menuMouseDown = down;
 }
 
-// Fly mod state, read by CPhysical::ApplyGravity / CPlayerPed control code.
+// --- JNI entry points ----------------------------------------------------
+
+// One pointer event. kind: 0 = down, 1 = move, 2 = up.
+extern "C" JNIEXPORT void JNICALL
+Java_com_revc_game_TouchControlsView_nativeOnPointer(JNIEnv *env, jobject obj,
+        jint id, jfloat x, jfloat y, jint kind)
+{
+	TouchControlsRender::Pointer p;
+	p.id = (int)id;
+	p.x = (float)x;
+	p.y = (float)y;
+	p.down = (kind == 0);
+	p.moved = (kind == 1);
+	TouchControlsRender::OnPointer(p);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_revc_game_TouchControlsView_nativeOnLayout(JNIEnv *env, jobject obj,
+        jint width, jint height, jint safeLeft, jint safeTop, jint safeRight, jint safeBottom)
+{
+	TouchControlsRender::OnLayoutChanged((int)width, (int)height,
+	                                      (int)safeLeft, (int)safeTop,
+	                                      (int)safeRight, (int)safeBottom);
+}
+
+// The on-screen controls are hidden while a real gamepad is connected.
+extern "C" JNIEXPORT void JNICALL
+Java_com_revc_game_TouchControlsView_nativeSetEnabled(JNIEnv *env, jobject obj, jboolean enabled)
+{
+	TouchControlsRender::SetEnabled(enabled == JNI_TRUE);
+}
+
+// The player tapped the chat button: the chat box lives in Java (it needs
+// an editable text field), everything else is native. Java polls this.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_revc_game_TouchControlsView_nativeTakeChatRequest(JNIEnv *env, jobject obj)
+{
+	return TouchControlsRender::TakeChatRequest() ? JNI_TRUE : JNI_FALSE;
+}
+
+// --- the actions the on-screen buttons perform ---------------------------
+
+// Fly mod state, read by CPhysical::ApplyGravity / CPlayerPed control code
+// (both declare it as "extern bool g_flyMode").
 bool g_flyMode = false;
 
 static CVehicle *NearestEnterableVehicle()
@@ -137,7 +172,7 @@ static CVehicle *NearestEnterableVehicle()
 // BR mobile "passenger" button: reVC has no separate pad binding, so pick the
 // closest enterable vehicle and set the same objective the game uses in
 // CPlayerInfo::Process when entering as a passenger.
-JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeEnterPassenger(JNIEnv *env, jobject obj)
+void TouchControlsEnterPassenger()
 {
 	if (CVehicle *best = NearestEnterableVehicle()) {
 		if (CPlayerPed *player = FindPlayerPed())
@@ -145,38 +180,43 @@ JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeEnterPassenger(JNIEnv *e
 	}
 }
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_revc_game_TouchControlsView_nativeHasVehicleNearby(JNIEnv *env, jobject obj)
+// True when a car is close enough for the "enter as passenger" button to
+// make sense. The on-screen button is hidden while this is false.
+bool TouchControlsHasVehicleNearby()
 {
-	return NearestEnterableVehicle() != nullptr ? JNI_TRUE : JNI_FALSE;
+	return NearestEnterableVehicle() != nullptr;
 }
 
-JAVA_WRAPPER Java_com_revc_game_TouchControlsView_nativeToggleFlyMode(JNIEnv *env, jobject obj)
+void TouchControlsToggleFlyMode()
 {
 	g_flyMode = !g_flyMode;
 }
 
-// 0 = frontend/menu, 1 = on foot, 2 = in a vehicle, 3 = cutscene playing.
-// Polled from Java on a timer to decide which touch layout to show.
-extern "C" JNIEXPORT jint JNICALL
-Java_com_revc_game_TouchControlsView_nativeGetGameContext(JNIEnv *env, jobject obj)
+// The single source of truth for the fly toggle, so the on-screen button
+// and the engine never disagree about whether the fly mode is on.
+bool TouchControlsGetFlyMode()
 {
-	if (FrontEndMenuManager.GetIsMenuActive())
-		return 0;
+	return g_flyMode;
+}
 
-	// Cutscenes take control away from the player entirely; showing movement/
-	// action buttons during one is just confusing. CCutsceneMgr::Update()
-	// already skips on CPad::GetPad(0)->GetCrossJustDown() (or Start during
-	// the intro) -- we just need a big, obvious button wired to the same
-	// Cross press.
-	if (CCutsceneMgr::IsRunning())
-		return 3;
-
-	CPlayerPed *player = FindPlayerPed();
-	if (player != nullptr && player->InVehicle())
-		return 2;
-
-	return 1;
+// The skip button calls this directly instead of simulating a Cross press.
+// CCutsceneMgr::Update()'s own skip check additionally requires
+// TheCamera.Cams[...].Mode == CCam::MODE_FLYBY and ms_cutsceneLoadStatus ==
+// CUTSCENE_LOADING_0 to even look at input that frame, on top of routing
+// through CPad's OldState/NewState edge detection -- too many ways for a
+// synthetic press to land on the wrong frame and be missed. Call the actual
+// skip function ourselves; the only thing worth preserving from that check
+// is not skipping the finale, which is deliberately not skippable.
+void TouchControlsSkipCutscene()
+{
+	if (!CCutsceneMgr::IsRunning())
+		return;
+	// CGeneral::faststricmp returns true when the strings *differ*, so the
+	// finale (which is deliberately not skippable) is the case where it
+	// returns false.
+	if (!CGeneral::faststricmp(CCutsceneMgr::GetCutsceneName(), "finale"))
+		return;
+	CCutsceneMgr::FinishCutscene();
 }
 
 #endif

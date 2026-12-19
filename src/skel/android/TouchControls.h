@@ -1,6 +1,11 @@
 //
-// On-screen virtual gamepad state for Android, fed from TouchControlsView.java
-// over JNI and consumed once per frame by CaptureTouchPad() in skel/sdl2/sdl2.cpp.
+// On-screen virtual gamepad state for Android.
+//
+// The controls themselves are drawn and handled by the engine (see
+// src/renderer/TouchControlsRender.cpp); TouchControlsView.java only
+// forwards the raw pointer events over JNI. The state below is filled in by
+// the native control code and consumed once per frame by CaptureTouchPad()
+// in skel/sdl2/sdl2.cpp.
 //
 
 #ifndef REVC_TOUCHCONTROLS_H
